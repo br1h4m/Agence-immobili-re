@@ -1,16 +1,21 @@
 RewriteEngine On
-RewriteBase /immolode-php/
 
-# 1. Rediriger la racine vers /immolode-php/client/
+# RewriteBase adaptatif :
+# - Sur InfinityFree (racine du domaine) : RewriteBase /
+# - En local XAMPP dans /immolode-php/   : RewriteBase /immolode-php/
+# La détection se fait côté PHP (BASE_URL auto-détecté dans config/db.php).
+RewriteBase /
+
+# 1. Rediriger la racine vers /client/
 RewriteRule ^$ client/ [L,R=302]
 
-# 2. URLs propres PHP (ex. /immolode-php/client/biens -> /immolode-php/client/biens.php)
+# 2. URLs propres PHP (ex. /client/biens -> /client/biens.php)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule ^(.+?)/?$ $1.php [L,QSA]
 
-ErrorDocument 404 /immolode-php/404.php
+ErrorDocument 404 /404.php
 
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"

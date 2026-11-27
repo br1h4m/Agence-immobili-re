@@ -4,9 +4,25 @@
  */
 declare(strict_types=1);
 
+// -----------------------------------------------------------------------
+// BASE_URL : détection automatique selon l'environnement
+//   - En local XAMPP  : /immolode-php   (le dossier est sous htdocs/immolode-php)
+//   - Sur InfinityFree: ''             (le site est à la racine du domaine)
+// -----------------------------------------------------------------------
 if (!defined('BASE_URL')) {
-    define('BASE_URL', '/immolode-php');
+    // Détecte le sous-dossier en comparant le répertoire du script avec le document root
+    $docRoot   = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
+    $rootPath  = rtrim(dirname(__DIR__), '/\\');
+    // Si le projet est DANS un sous-dossier par rapport au document root, on le préfixe
+    if ($docRoot !== '' && str_starts_with($rootPath, $docRoot)) {
+        $sub = substr($rootPath, strlen($docRoot));
+        $sub = str_replace('\\', '/', $sub); // Windows path → URL
+        define('BASE_URL', rtrim($sub, '/'));
+    } else {
+        define('BASE_URL', '');
+    }
 }
+
 if (!defined('ROOT_PATH')) {
     define('ROOT_PATH', dirname(__DIR__));
 }
@@ -15,6 +31,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// -----------------------------------------------------------------------
+// Connexion BDD — adapte ces valeurs sur InfinityFree
+// -----------------------------------------------------------------------
 $db_host = '127.0.0.1';
 $db_user = 'root';
 $db_pass = '';
@@ -74,21 +93,39 @@ function format_datetime(?string $dateStr): string {
 }
 
 /**
- * Normalise une URL d'image/document stockée en BDD pour qu'elle fonctionne dans /immolode-php/
+ * Résout une URL d'image/document stockée en BDD vers une URL absolue utilisable dans <img src>.
+ * Fonctionne que BASE_URL soit '' (racine) ou '/immolode-php' (local XAMPP).
+ *
+ * Cas gérés :
+ *  - URL absolue (http/https/data:) → retournée telle quelle
+ *  - Chemin uploads relatif (ex: "uploads/cms/hero.jpg") → BASE_URL + '/' + chemin
+ *  - Chemin absolu (ex: "/uploads/cms/hero.jpg")         → BASE_URL + chemin
+ *  - Déjà préfixé par BASE_URL                           → retourné tel quel
  */
 function asset_url(?string $path): string {
     $path = trim((string)$path);
     if ($path === '') return '';
+
+    // URL externe ou data URI → intacte
     if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
         return $path;
     }
-    if (str_starts_with($path, BASE_URL . '/')) {
+
+    $base = BASE_URL; // '' en prod, '/immolode-php' en local
+
+    // Déjà préfixé → ne pas doubler
+    if ($base !== '' && str_starts_with($path, $base . '/')) {
         return $path;
     }
+
+    // Chemin absolu (commence par /)
     if (str_starts_with($path, '/')) {
-        return BASE_URL . $path;
+        return $base . $path;
     }
-    return BASE_URL . '/uploads/' . ltrim($path, '/');
+
+    // Chemin relatif (ex: "uploads/cms/hero.jpg" ou "properties/img.jpg")
+    // On préfixe avec BASE_URL + '/'
+    return $base . '/' . $path;
 }
 
 /**
