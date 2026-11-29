@@ -21,8 +21,8 @@ function get_flash(): ?array {
 
 function require_admin(mysqli $conn): array {
     if (empty($_SESSION['admin_user']['id'])) {
-        $redirect = urlencode($_SERVER['REQUEST_URI'] ?? (BASE_URL . '/admin/index.php'));
-        header('Location: ' . BASE_URL . '/admin/login.php?redirect=' . $redirect);
+        $redirect = urlencode($_SERVER['REQUEST_URI'] ?? (BASE_URL . '/admin/'));
+        header('Location: ' . BASE_URL . '/admin/login?redirect=' . $redirect);
         exit;
     }
 
@@ -35,7 +35,7 @@ function require_admin(mysqli $conn): array {
 
     if (!$fresh || !(int)$fresh['actif']) {
         unset($_SESSION['admin_user']);
-        header('Location: ' . BASE_URL . '/admin/login.php');
+        header('Location: ' . BASE_URL . '/admin/login');
         exit;
     }
 
@@ -245,14 +245,14 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
             $avatar = handle_file_upload($_FILES['profile_avatar_file'], 'avatars');
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
-            header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/index.php'));
+            header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
             exit;
         }
     }
 
     if ($err = validate_algerian_user_fields($nom, $email, $tel)) {
         set_flash($err, 'error');
-        header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/index.php'));
+        header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
         exit;
     }
 
@@ -268,6 +268,6 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
     $stmt->execute();
 
     set_flash('Profil mis à jour avec succès !');
-    header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/index.php'));
+    header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
     exit;
 }

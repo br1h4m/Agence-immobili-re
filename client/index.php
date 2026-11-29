@@ -74,7 +74,7 @@ if (empty($search_types)) {
         </div>
 
         <div class="hero-search">
-          <form class="search-bar" action="<?= $b ?>/client/biens.php" method="GET" role="search" aria-label="Rechercher un bien">
+          <form class="search-bar" action="<?= $b ?>/client/biens" method="GET" role="search" aria-label="Rechercher un bien">
             <div class="search-field">
               <label for="sb-trans">Transaction</label>
               <select id="sb-trans" name="transaction">
@@ -117,7 +117,7 @@ if (empty($search_types)) {
         </div>
 
         <div class="hero-meta">
-          <a href="<?= $b ?>/client/biens.php" class="hero-link">
+          <a href="<?= $b ?>/client/biens" class="hero-link">
             <span>Parcourir tous les biens disponibles</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
@@ -147,7 +147,7 @@ if (empty($search_types)) {
         </div>
 
         <div style="text-align:center;margin-top:40px">
-          <a class="btn btn-outline" href="<?= $b ?>/client/biens.php">Voir tous les biens</a>
+          <a class="btn btn-outline" href="<?= $b ?>/client/biens">Voir tous les biens</a>
         </div>
       </div>
     </section>
@@ -216,7 +216,7 @@ if (empty($search_types)) {
               </span>
               <h3 class="service-card-title">Achat</h3>
               <p class="service-card-text">Trouvez la propriété qui correspond à vos critères et bénéficiez d'un accompagnement juridique et notarié complet.</p>
-              <a href="<?= $b ?>/client/biens.php?transaction=Acheter" class="service-card-link">
+              <a href="<?= $b ?>/client/biens?transaction=Acheter" class="service-card-link">
                 <span>Découvrir les biens en vente</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
@@ -233,7 +233,7 @@ if (empty($search_types)) {
               </span>
               <h3 class="service-card-title">Location</h3>
               <p class="service-card-text">Accédez à un catalogue varié de logements et locaux professionnels avec rédaction sécurisée du bail et état des lieux.</p>
-              <a href="<?= $b ?>/client/biens.php?transaction=Louer" class="service-card-link">
+              <a href="<?= $b ?>/client/biens?transaction=Louer" class="service-card-link">
                 <span>Découvrir les biens à louer</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
@@ -250,7 +250,7 @@ if (empty($search_types)) {
               </span>
               <h3 class="service-card-title">Estimation de bien</h3>
               <p class="service-card-text">Obtenez un avis de valeur professionnel et objectif basé sur les transactions effectives de votre secteur géographique.</p>
-              <a href="<?= $b ?>/client/estimation.php" class="service-card-link">
+              <a href="<?= $b ?>/client/estimation" class="service-card-link">
                 <span>Estimer mon bien gratuitement</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
@@ -259,7 +259,7 @@ if (empty($search_types)) {
         </div>
 
         <div style="text-align:center;margin-top:40px">
-          <a class="btn btn-outline" href="<?= $b ?>/client/services.php">Découvrir tous nos services</a>
+          <a class="btn btn-outline" href="<?= $b ?>/client/services">Découvrir tous nos services</a>
         </div>
       </div>
     </section>
@@ -285,7 +285,7 @@ if (empty($search_types)) {
               <div class="stat"><p class="stat-value">24h</p><p class="stat-label">Délai de réponse</p></div>
             </div>
 
-            <a class="btn btn-outline" href="<?= $b ?>/client/a-propos.php">En savoir plus sur l'agence</a>
+            <a class="btn btn-outline" href="<?= $b ?>/client/a-propos">En savoir plus sur l'agence</a>
           </div>
         </div>
       </div>
@@ -300,11 +300,11 @@ if (empty($search_types)) {
         <h2 class="cta-title">Vous avez un projet immobilier ?</h2>
         <p class="cta-subtitle">Notre équipe est à votre disposition pour vous conseiller et vous accompagner à chaque étape.</p>
         <div class="cta-actions">
-          <a href="<?= $b ?>/client/contact.php" class="btn btn-primary btn-lg">
+          <a href="<?= $b ?>/client/contact" class="btn btn-primary btn-lg">
             <span>Nous contacter</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
-          <a href="<?= $b ?>/client/estimation.php" class="btn btn-outline-light btn-lg">Estimer mon bien</a>
+          <a href="<?= $b ?>/client/estimation" class="btn btn-outline-light btn-lg">Estimer mon bien</a>
         </div>
       </div>
     </section>

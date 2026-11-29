@@ -10,7 +10,7 @@ $currentUser = require_admin($conn);
 $activePage = 'dashboard';
 $pageHeading = 'Tableau de bord';
 $b = BASE_URL;
-$topbarAction = ['label' => 'Nouveau bien', 'href' => $b . '/admin/bien-edit.php', 'icon' => 'plus'];
+$topbarAction = ['label' => 'Nouveau bien', 'href' => $b . '/admin/bien-edit', 'icon' => 'plus'];
 
 // 1. Calcul KPI depuis MySQL
 $totalProperties = (int)$conn->query("SELECT COUNT(*) c FROM `properties`")->fetch_assoc()['c'];
@@ -94,23 +94,23 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
 
         <!-- Actions rapides -->
         <div style="display: flex; gap: 12px; margin-bottom: 28px; flex-wrap: wrap;">
-          <a href="<?= $b ?>/admin/bien-edit.php" class="btn btn-primary">
+          <a href="<?= $b ?>/admin/bien-edit" class="btn btn-primary">
             <?= admin_icon('plus', 16) ?>
             <span>Publier un nouveau bien</span>
           </a>
-          <a href="<?= $b ?>/admin/fiches-client.php" class="btn btn-outline" style="border-color: var(--admin-gold); color: var(--admin-gold);">
+          <a href="<?= $b ?>/admin/fiches-client" class="btn btn-outline" style="border-color: var(--admin-gold); color: var(--admin-gold);">
             <?= admin_icon('file-text', 16) ?>
             <span>Consulter les fiches client<?php if ($pendingFiches > 0): ?> <span class="sidebar-badge" style="margin-left:4px;"><?= $pendingFiches ?></span><?php endif; ?></span>
           </a>
-          <a href="<?= $b ?>/admin/demandes.php" class="btn btn-outline">
+          <a href="<?= $b ?>/admin/demandes" class="btn btn-outline">
             <?= admin_icon('mail', 16) ?>
             <span>Consulter toutes les demandes<?php if ($pendingDemandes > 0): ?> <span class="sidebar-badge" style="margin-left:4px;"><?= $pendingDemandes ?></span><?php endif; ?></span>
           </a>
-          <a href="<?= $b ?>/admin/biens.php" class="btn btn-outline">
+          <a href="<?= $b ?>/admin/biens" class="btn btn-outline">
             <?= admin_icon('building', 16) ?>
             <span>Gérer l'ensemble des biens</span>
           </a>
-          <a href="<?= $b ?>/admin/parametres.php" class="btn btn-outline">
+          <a href="<?= $b ?>/admin/parametres" class="btn btn-outline">
             <?= admin_icon('settings', 16) ?>
             <span>Paramètres de l'agence</span>
           </a>
@@ -126,7 +126,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                 <h2 class="card-title">Dernières demandes reçues</h2>
                 <p class="card-subtitle">Contacts et estimations envoyés depuis le site</p>
               </div>
-              <a href="<?= $b ?>/admin/demandes.php" class="btn btn-outline btn-sm">Voir tout</a>
+              <a href="<?= $b ?>/admin/demandes" class="btn btn-outline btn-sm">Voir tout</a>
             </div>
             <div class="card-body" style="padding: 0;">
               <?php if (!$recentDemandes || $recentDemandes->num_rows === 0): ?>
@@ -149,9 +149,9 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                     </thead>
                     <tbody>
                       <?php while ($d = $recentDemandes->fetch_assoc()): ?>
-                        <tr onclick="window.location.href='<?= $b ?>/admin/demandes.php?open_type=demande&id=<?= (int)$d['id'] ?>'">
+                        <tr onclick="window.location.href='<?= $b ?>/admin/demandes?open_type=demande&id=<?= (int)$d['id'] ?>'">
                           <td>
-                            <a href="<?= $b ?>/admin/demandes.php?open_type=demande&id=<?= (int)$d['id'] ?>">
+                            <a href="<?= $b ?>/admin/demandes?open_type=demande&id=<?= (int)$d['id'] ?>">
                               <strong style="color: var(--admin-text); display: block;"><?= e($d['nom']) ?></strong>
                             </a>
                             <span style="font-size: 0.78rem; color: var(--admin-text-subtle);"><?= e($d['email'] ?: ($d['telephone'] ?? '')) ?></span>
@@ -162,7 +162,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                           <td style="color: var(--admin-text-muted); font-size: 0.82rem;"><?= format_date($d['date_creation']) ?></td>
                           <td><?= status_badge($d['statut'] ?? 'Nouveau') ?></td>
                           <td style="text-align: right;" onclick="event.stopPropagation()">
-                            <a href="<?= $b ?>/admin/demandes.php?open_type=demande&id=<?= (int)$d['id'] ?>" class="btn-icon" title="Consulter la demande">
+                            <a href="<?= $b ?>/admin/demandes?open_type=demande&id=<?= (int)$d['id'] ?>" class="btn-icon" title="Consulter la demande">
                               <?= admin_icon('eye', 16) ?>
                             </a>
                           </td>
@@ -182,7 +182,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                 <h2 class="card-title">Derniers biens ajoutés</h2>
                 <p class="card-subtitle">Propriétés récentes de votre portefeuille</p>
               </div>
-              <a href="<?= $b ?>/admin/biens.php" class="btn btn-outline btn-sm">Gérer les biens</a>
+              <a href="<?= $b ?>/admin/biens" class="btn btn-outline btn-sm">Gérer les biens</a>
             </div>
             <div class="card-body" style="padding: 0;">
               <?php if (!$recentProperties || $recentProperties->num_rows === 0): ?>
@@ -190,7 +190,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                   <div class="empty-state-icon"><?= admin_icon('building', 24) ?></div>
                   <p class="empty-state-title">Aucun bien enregistré</p>
                   <p class="empty-state-text">Commencez par ajouter votre première propriété au catalogue.</p>
-                  <a href="<?= $b ?>/admin/bien-edit.php" class="btn btn-primary btn-sm">Ajouter un bien</a>
+                  <a href="<?= $b ?>/admin/bien-edit" class="btn btn-primary btn-sm">Ajouter un bien</a>
                 </div>
               <?php else: ?>
                 <div class="table-responsive">
@@ -208,14 +208,14 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                         $imgs = json_decode($p['images'] ?? '[]', true) ?: [];
                         $thumb = !empty($imgs[0]) ? asset_url((string)$imgs[0]) : '';
                       ?>
-                        <tr onclick="window.location.href='<?= $b ?>/admin/biens.php?highlight=<?= (int)$p['id'] ?>'">
+                        <tr onclick="window.location.href='<?= $b ?>/admin/biens?highlight=<?= (int)$p['id'] ?>'">
                           <td>
                             <div class="table-property-cell">
                               <?php if ($thumb !== ''): ?>
                                 <img src="<?= e($thumb) ?>" alt="" class="table-thumb" loading="lazy">
                               <?php endif; ?>
                               <div>
-                                <a href="<?= $b ?>/admin/bien-edit.php?id=<?= (int)$p['id'] ?>" class="table-property-title" title="<?= e($p['titre']) ?>">
+                                <a href="<?= $b ?>/admin/bien-edit?id=<?= (int)$p['id'] ?>" class="table-property-title" title="<?= e($p['titre']) ?>">
                                   <?= e($p['titre']) ?>
                                 </a>
                                 <span class="table-property-ref"><?= e($p['reference'] ?? '') ?> · <?= e($p['commune'] ?? '') ?></span>
@@ -228,10 +228,10 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                           <td><?= status_badge($p['statut'] ?? 'Disponible') ?></td>
                           <td style="text-align: right;" onclick="event.stopPropagation()">
                             <div class="table-actions" style="justify-content: flex-end;">
-                              <a href="<?= $b ?>/client/bien.php?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="btn-icon" title="Voir sur le site public">
+                              <a href="<?= $b ?>/client/bien?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="btn-icon" title="Voir sur le site public">
                                 <?= admin_icon('external', 15) ?>
                               </a>
-                              <a href="<?= $b ?>/admin/bien-edit.php?id=<?= (int)$p['id'] ?>" class="btn-icon" title="Modifier">
+                              <a href="<?= $b ?>/admin/bien-edit?id=<?= (int)$p['id'] ?>" class="btn-icon" title="Modifier">
                                 <?= admin_icon('edit', 15) ?>
                               </a>
                             </div>
@@ -254,7 +254,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
               <h2 class="card-title">Dossiers Fiches Client récents</h2>
               <p class="card-subtitle">Constitutions de dossiers officiels avec pièces d'identité et signatures électroniques</p>
             </div>
-            <a href="<?= $b ?>/admin/fiches-client.php" class="btn btn-outline btn-sm">Voir toutes les fiches</a>
+            <a href="<?= $b ?>/admin/fiches-client" class="btn btn-outline btn-sm">Voir toutes les fiches</a>
           </div>
           <div class="card-body" style="padding: 0;">
             <?php if (!$recentFiches || $recentFiches->num_rows === 0): ?>
@@ -278,7 +278,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                   </thead>
                   <tbody>
                     <?php while ($f = $recentFiches->fetch_assoc()): ?>
-                      <tr onclick="window.location.href='<?= $b ?>/admin/fiches-client.php?id=<?= (int)$f['id'] ?>'">
+                      <tr onclick="window.location.href='<?= $b ?>/admin/fiches-client?id=<?= (int)$f['id'] ?>'">
                         <td>
                           <div style="font-weight: 600; color: var(--admin-text); font-size: 0.85rem;"><?= format_date($f['date_creation']) ?></div>
                           <span style="font-size: 0.76rem; font-family: monospace; color: var(--admin-gold); font-weight: 600;"><?= e($f['reference'] ?? '') ?></span>
@@ -293,7 +293,7 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
                         <td style="font-weight: 500;"><?= e($f['type_bien'] ?: '—') ?></td>
                         <td><?= status_badge($f['statut'] ?? 'Nouveau') ?></td>
                         <td style="text-align: right;" onclick="event.stopPropagation()">
-                          <a href="<?= $b ?>/admin/fiches-client.php?id=<?= (int)$f['id'] ?>" class="btn-icon" title="Consulter la fiche client">
+                          <a href="<?= $b ?>/admin/fiches-client?id=<?= (int)$f['id'] ?>" class="btn-icon" title="Consulter la fiche client">
                             <?= admin_icon('eye', 16) ?>
                           </a>
                         </td>

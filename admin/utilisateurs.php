@@ -12,7 +12,7 @@ $activePage = 'utilisateurs';
 $pageHeading = 'Utilisateurs & Équipe';
 $breadcrumbs = [['label' => 'Utilisateurs']];
 $b = BASE_URL;
-$topbarAction = ['label' => 'Ajouter un membre', 'href' => $b . '/admin/utilisateurs.php?drawer=new', 'icon' => 'plus'];
+$topbarAction = ['label' => 'Ajouter un membre', 'href' => $b . '/admin/utilisateurs?drawer=new', 'icon' => 'plus'];
 $currentUserId = (int)$currentUser['id'];
 
 // -------------------------------------------------------------------------
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($uid > 0 && $uid === $currentUserId) {
             set_flash('Utilisez la fenêtre « Mon Profil » en haut à droite pour modifier votre propre compte.', 'error');
-            header('Location: ' . $b . '/admin/utilisateurs.php');
+            header('Location: ' . $b . '/admin/utilisateurs');
             exit;
         }
 
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $stmtUp->execute();
                 set_flash('Modifications enregistrées.');
-                header('Location: ' . $b . '/admin/utilisateurs.php');
+                header('Location: ' . $b . '/admin/utilisateurs');
                 exit;
             } else {
                 $chk = $conn->prepare("SELECT `id` FROM `utilisateurs` WHERE LOWER(`email`) = ? LIMIT 1");
@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmtIn->bind_param("sssssssi", $nom, $email, $hash, $role, $poste, $tel, $avatarVal, $actif);
                     $stmtIn->execute();
                     set_flash('Nouveau collaborateur ajouté.');
-                    header('Location: ' . $b . '/admin/utilisateurs.php');
+                    header('Location: ' . $b . '/admin/utilisateurs');
                     exit;
                 }
             }
@@ -125,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             set_flash('Utilisateur supprimé.');
         }
-        header('Location: ' . $b . '/admin/utilisateurs.php');
+        header('Location: ' . $b . '/admin/utilisateurs');
         exit;
     }
 
@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 set_flash('Aucun membre supprimable sélectionné.', 'error');
             }
-            header('Location: ' . $b . '/admin/utilisateurs.php');
+            header('Location: ' . $b . '/admin/utilisateurs');
             exit;
         }
         if (!empty($ids)) {
@@ -201,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
         }
-        header('Location: ' . $b . '/admin/utilisateurs.php');
+        header('Location: ' . $b . '/admin/utilisateurs');
         exit;
     }
 }
@@ -280,10 +280,10 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
             <button type="button" class="btn btn-outline btn-sm" id="btn-open-import">
               <?= admin_icon('upload', 14) ?> <span>Importer CSV / Excel</span>
             </button>
-            <a href="<?= $b ?>/admin/utilisateurs.php?export=xlsx" class="btn btn-outline btn-sm">
+            <a href="<?= $b ?>/admin/utilisateurs?export=xlsx" class="btn btn-outline btn-sm">
               <?= admin_icon('download', 14) ?> <span>Export Excel</span>
             </a>
-            <a href="<?= $b ?>/admin/utilisateurs.php?export=csv" class="btn btn-outline btn-sm">
+            <a href="<?= $b ?>/admin/utilisateurs?export=csv" class="btn btn-outline btn-sm">
               <?= admin_icon('download', 14) ?> <span>Export CSV</span>
             </a>
             <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-select">
@@ -298,12 +298,12 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
               <div class="empty-state-icon"><?= admin_icon('users', 28) ?></div>
               <h3 class="empty-state-title">Aucun utilisateur enregistré</h3>
               <p class="empty-state-text">Cliquez sur « Ajouter un membre » pour créer un nouveau compte.</p>
-              <a href="<?= $b ?>/admin/utilisateurs.php?drawer=new" class="btn btn-primary"><?= admin_icon('plus', 16) ?> Ajouter un membre</a>
+              <a href="<?= $b ?>/admin/utilisateurs?drawer=new" class="btn btn-primary"><?= admin_icon('plus', 16) ?> Ajouter un membre</a>
             </div>
           </div>
         <?php else: ?>
           <div id="users-table-wrap">
-            <form method="POST" action="<?= $b ?>/admin/utilisateurs.php" id="bulk-form">
+            <form method="POST" action="<?= $b ?>/admin/utilisateurs" id="bulk-form">
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -393,7 +393,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
                               </button>
                             <?php else: ?>
                               <div class="table-actions">
-                                <a href="<?= $b ?>/admin/utilisateurs.php?drawer=edit&id=<?= (int)$u['id'] ?>" class="btn-icon" title="Modifier">
+                                <a href="<?= $b ?>/admin/utilisateurs?drawer=edit&id=<?= (int)$u['id'] ?>" class="btn-icon" title="Modifier">
                                   <?= admin_icon('edit', 16) ?>
                                 </a>
                                 <?php if ((int)$u['id'] !== 1): ?>
@@ -412,7 +412,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
               </div>
             </form>
 
-            <form method="POST" action="<?= $b ?>/admin/utilisateurs.php" id="single-delete-form" style="display:none;">
+            <form method="POST" action="<?= $b ?>/admin/utilisateurs" id="single-delete-form" style="display:none;">
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="id" id="dl-id" value="">
             </form>
@@ -434,7 +434,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
     $duAvatar = $_POST['avatar_url'] ?? $drawerUser['avatar'] ?? '';
     $duAvatarSrc = $duAvatar !== '' ? asset_url((string)$duAvatar) : '';
   ?>
-    <a href="<?= $b ?>/admin/utilisateurs.php" class="sidebar-backdrop is-open" style="z-index: 140;" aria-label="Fermer"></a>
+    <a href="<?= $b ?>/admin/utilisateurs" class="sidebar-backdrop is-open" style="z-index: 140;" aria-label="Fermer"></a>
     <div class="admin-drawer is-open" id="user-drawer">
       <div class="drawer-header">
         <div>
@@ -443,10 +443,10 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
             <?= $isNew ? 'Renseignez les coordonnées et le rôle' : e($duNom) ?>
           </p>
         </div>
-        <a href="<?= $b ?>/admin/utilisateurs.php" class="btn-icon" aria-label="Fermer"><?= admin_icon('close', 18) ?></a>
+        <a href="<?= $b ?>/admin/utilisateurs" class="btn-icon" aria-label="Fermer"><?= admin_icon('close', 18) ?></a>
       </div>
 
-      <form method="POST" action="<?= $b ?>/admin/utilisateurs.php?drawer=<?= $isNew ? 'new' : 'edit&id=' . (int)$editId ?>" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;">
+      <form method="POST" action="<?= $b ?>/admin/utilisateurs?drawer=<?= $isNew ? 'new' : 'edit&id=' . (int)$editId ?>" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;">
         <input type="hidden" name="action" value="save_user">
         <input type="hidden" name="id" value="<?= $isNew ? 0 : (int)$drawerUser['id'] ?>">
 
@@ -520,7 +520,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
         </div>
 
         <div class="drawer-footer">
-          <a href="<?= $b ?>/admin/utilisateurs.php" class="btn btn-outline btn-sm">Annuler</a>
+          <a href="<?= $b ?>/admin/utilisateurs" class="btn btn-outline btn-sm">Annuler</a>
           <button type="submit" class="btn btn-primary btn-sm">
             <?= admin_icon('check', 14) ?> <?= $isNew ? 'Créer le membre' : 'Enregistrer' ?>
           </button>
@@ -531,7 +531,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
 
   <?php
   $importModalTitle = 'Importer des utilisateurs';
-  $importActionUrl = $b . '/admin/utilisateurs.php';
+  $importActionUrl = $b . '/admin/utilisateurs';
   include __DIR__ . '/includes/import_modal.php';
   include __DIR__ . '/includes/footer_scripts.php';
   ?>

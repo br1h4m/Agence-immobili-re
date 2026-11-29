@@ -5,22 +5,10 @@
 declare(strict_types=1);
 
 // -----------------------------------------------------------------------
-// BASE_URL : détection automatique selon l'environnement
-//   - En local XAMPP  : /immolode-php   (le dossier est sous htdocs/immolode-php)
-//   - Sur InfinityFree: ''             (le site est à la racine du domaine)
+// BASE_URL : site hébergé à la racine du domaine (InfinityFree & htdocs local)
 // -----------------------------------------------------------------------
 if (!defined('BASE_URL')) {
-    // Détecte le sous-dossier en comparant le répertoire du script avec le document root
-    $docRoot   = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
-    $rootPath  = rtrim(dirname(__DIR__), '/\\');
-    // Si le projet est DANS un sous-dossier par rapport au document root, on le préfixe
-    if ($docRoot !== '' && str_starts_with($rootPath, $docRoot)) {
-        $sub = substr($rootPath, strlen($docRoot));
-        $sub = str_replace('\\', '/', $sub); // Windows path → URL
-        define('BASE_URL', rtrim($sub, '/'));
-    } else {
-        define('BASE_URL', '');
-    }
+    define('BASE_URL', '');
 }
 
 if (!defined('ROOT_PATH')) {
@@ -32,7 +20,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // -----------------------------------------------------------------------
-// Connexion BDD — adapte ces valeurs sur InfinityFree
+// Connexion BDD — surcharge optionnelle via config/local.php (ex: InfinityFree)
 // -----------------------------------------------------------------------
 $db_host = '127.0.0.1';
 $db_user = 'root';
@@ -40,19 +28,36 @@ $db_pass = '';
 $db_name = 'immolode';
 $db_port = 3306;
 
+if (file_exists(__DIR__ . '/local.php')) {
+    include __DIR__ . '/local.php';
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-    $conn = new mysqli($db_host, $db_user, $db_pass, '', $db_port);
-    $conn->query("CREATE DATABASE IF NOT EXISTS `{$db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $conn->select_db($db_name);
+    $conn = new mysqli($db_host, $db_user, $db_pass, $db_name, (int)$db_port);
     $conn->set_charset('utf8mb4');
 } catch (mysqli_sql_exception $e) {
-    die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
-            <h3>Erreur de connexion à la base de données MySQL</h3>
-            <p>Vérifiez que MySQL est démarré dans XAMPP.</p>
-            <p><strong>Détail :</strong> " . htmlspecialchars($e->getMessage()) . "</p>
-         </div>");
+    // En local uniquement : créer automatiquement la BDD si elle n'existe pas encore (code 1049)
+    if ($e->getCode() === 1049) {
+        try {
+            $conn = new mysqli($db_host, $db_user, $db_pass, '', (int)$db_port);
+            $conn->query("CREATE DATABASE IF NOT EXISTS `{$db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $conn->select_db($db_name);
+            $conn->set_charset('utf8mb4');
+        } catch (mysqli_sql_exception $e2) {
+            die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
+                    <h3>Erreur de connexion à la base de données MySQL</h3>
+                    <p><strong>Détail :</strong> " . htmlspecialchars($e2->getMessage()) . "</p>
+                 </div>");
+        }
+    } else {
+        die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
+                <h3>Erreur de connexion à la base de données MySQL</h3>
+                <p>Vérifiez la configuration dans <code>config/db.php</code> (ou <code>config/local.php</code>).</p>
+                <p><strong>Détail :</strong> " . htmlspecialchars($e->getMessage()) . "</p>
+             </div>");
+    }
 }
 
 function e($str): string {
@@ -93,39 +98,39 @@ function format_datetime(?string $dateStr): string {
 }
 
 /**
- * Résout une URL d'image/document stockée en BDD vers une URL absolue utilisable dans <img src>.
- * Fonctionne que BASE_URL soit '' (racine) ou '/immolode-php' (local XAMPP).
- *
- * Cas gérés :
- *  - URL absolue (http/https/data:) → retournée telle quelle
- *  - Chemin uploads relatif (ex: "uploads/cms/hero.jpg") → BASE_URL + '/' + chemin
- *  - Chemin absolu (ex: "/uploads/cms/hero.jpg")         → BASE_URL + chemin
- *  - Déjà préfixé par BASE_URL                           → retourné tel quel
+ * Résout une URL d'image/document stockée en BDD vers une URL racine propre utilisable dans <img src>.
+ * Fonctionne à la racine (InfinityFree et htdocs local) et nettoie d'éventuels anciens préfixes.
  */
 function asset_url(?string $path): string {
     $path = trim((string)$path);
     if ($path === '') return '';
 
-    // URL externe ou data URI → intacte
+    // URL externe ou data URI -> intacte
     if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
         return $path;
     }
 
-    $base = BASE_URL; // '' en prod, '/immolode-php' en local
+    // Normaliser séparateurs Windows et retirer ../ éventuels ou ancien préfixe /immolode-php/
+    $path = str_replace('\\', '/', $path);
+    $path = preg_replace('#^(\.\./)+#', '', $path) ?? $path;
+    $path = preg_replace('#^/?immolode-php/#i', '/', $path) ?? $path;
+    $path = preg_replace('#^/?uploads/uploads/#i', 'uploads/', $path) ?? $path;
 
-    // Déjà préfixé → ne pas doubler
+    $base = defined('BASE_URL') ? rtrim(BASE_URL, '/') : '';
+
+    // Déjà préfixé par BASE_URL non vide -> ne pas doubler
     if ($base !== '' && str_starts_with($path, $base . '/')) {
         return $path;
     }
 
-    // Chemin absolu (commence par /)
-    if (str_starts_with($path, '/')) {
-        return $base . $path;
+    $clean = ltrim($path, '/');
+
+    // Si c'est un sous-dossier connu de uploads sans le préfixe "uploads/"
+    if (preg_match('#^(properties|avatars|cms|documents|signatures)/#', $clean)) {
+        $clean = 'uploads/' . $clean;
     }
 
-    // Chemin relatif (ex: "uploads/cms/hero.jpg" ou "properties/img.jpg")
-    // On préfixe avec BASE_URL + '/'
-    return $base . '/' . $path;
+    return $base . '/' . $clean;
 }
 
 /**

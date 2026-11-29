@@ -7,10 +7,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../config/db.php';
 
 function render_property_card(array $p): void {
-    $b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
+    $b = defined('BASE_URL') ? BASE_URL : '';
     $id = (int)$p['id'];
     $titre = $p['titre'] ?? 'Bien immobilier';
-    $url = "{$b}/client/bien.php?id={$id}";
+    $url = "{$b}/client/bien?id={$id}";
     $trans = ($p['transaction'] ?? '') === 'Louer' ? 'À louer' : 'À vendre';
 
     $images = json_decode($p['images'] ?? '[]', true) ?: [];

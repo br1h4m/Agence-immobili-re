@@ -1,8 +1,3 @@
-RewriteEngine On
-RewriteBase /
-
-# URLs propres PHP : /admin/biens -> /admin/biens.php
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME}.php -f
-RewriteRule ^(.+?)/?$ $1.php [L,QSA]
+# Les règles de réécriture et de masquage des extensions (.php / .html)
+# sont héritées directement du fichier .htaccess à la racine du site.
+DirectoryIndex index.php index.html

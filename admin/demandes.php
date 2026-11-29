@@ -44,7 +44,7 @@ $openId = (int)($_GET['id'] ?? 0);
 $openType = trim((string)($_GET['open_type'] ?? ''));
 
 $baseFilterQs = http_build_query(array_filter(['search' => $search, 'type' => $type, 'status' => $status]));
-$selfUrl = $b . '/admin/demandes.php' . ($baseFilterQs ? '?' . $baseFilterQs : '');
+$selfUrl = $b . '/admin/demandes' . ($baseFilterQs ? '?' . $baseFilterQs : '');
 
 // -------------------------------------------------------------------------
 // 2. Traitements POST
@@ -218,7 +218,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
         }
-        header('Location: ' . $b . '/admin/demandes.php');
+        header('Location: ' . $b . '/admin/demandes');
         exit;
     }
 }
@@ -342,8 +342,8 @@ if (isset($_GET['export'])) {
     exit;
 }
 
-$exportPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs . '&' : '');
-$openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs . '&' : '');
+$exportPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&' : '');
+$openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&' : '');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -385,7 +385,7 @@ $openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs .
             <a href="<?= e($exportPrefix) ?>export=csv" class="btn btn-outline btn-sm">
               <?= admin_icon('download', 14) ?> <span>Export CSV</span>
             </a>
-            <a href="<?= $b ?>/admin/fiches-client.php" class="btn btn-primary btn-sm">
+            <a href="<?= $b ?>/admin/fiches-client" class="btn btn-primary btn-sm">
               <?= admin_icon('file-text', 14) ?> <span>Consulter les fiches client</span>
             </a>
             <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-select">
@@ -395,7 +395,7 @@ $openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs .
         </div>
 
         <!-- Filtres PHP GET -->
-        <form method="GET" action="<?= $b ?>/admin/demandes.php" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
+        <form method="GET" action="<?= $b ?>/admin/demandes" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
           <div class="search-input-wrap">
             <span class="admin-icon"><?= admin_icon('search', 16) ?></span>
             <input type="text" name="search" placeholder="Rechercher par nom, email, tÃ©lÃ©phone, sujet..." value="<?= e($search) ?>">
@@ -417,7 +417,7 @@ $openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs .
             </select>
 
             <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-            <a href="<?= $b ?>/admin/demandes.php" class="btn btn-outline btn-sm">Effacer</a>
+            <a href="<?= $b ?>/admin/demandes" class="btn btn-outline btn-sm">Effacer</a>
           </div>
         </form>
 
@@ -725,7 +725,7 @@ $openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs .
         </button>
 
         <div style="display: flex; gap: 8px;">
-          <a href="<?= $b ?>/admin/imprimer.php?source=<?= e($dSrc) ?>&id=<?= (int)$drawerItem['id'] ?>" target="_blank" class="btn btn-outline btn-sm">
+          <a href="<?= $b ?>/admin/imprimer?source=<?= e($dSrc) ?>&id=<?= (int)$drawerItem['id'] ?>" target="_blank" class="btn btn-outline btn-sm">
             <?= admin_icon('printer', 14) ?> Imprimer
           </a>
           <?php if ($dTel !== ''): ?>
@@ -739,7 +739,7 @@ $openLinkPrefix = $b . '/admin/demandes.php?' . ($baseFilterQs ? $baseFilterQs .
 
   <?php
   $importModalTitle = 'Importer des demandes';
-  $importActionUrl = $b . '/admin/demandes.php';
+  $importActionUrl = $b . '/admin/demandes';
   include __DIR__ . '/includes/import_modal.php';
   include __DIR__ . '/includes/footer_scripts.php';
   ?>

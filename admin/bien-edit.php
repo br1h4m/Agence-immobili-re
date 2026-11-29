@@ -38,7 +38,7 @@ if ($isEdit) {
     $property = $stmt->get_result()->fetch_assoc();
     if (!$property) {
         set_flash('Bien introuvable.', 'error');
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 }
@@ -160,13 +160,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             $stmtIn->execute();
             set_flash('Nouveau bien créé avec succès !');
         }
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 }
 
 $pageHeading = $isEdit ? ('Modifier : ' . $property['titre']) : 'Ajouter un nouveau bien';
-$breadcrumbs = [['label' => 'Biens', 'href' => $b . '/admin/biens.php'], ['label' => $isEdit ? 'Modifier' : 'Nouveau']];
+$breadcrumbs = [['label' => 'Biens', 'href' => $b . '/admin/biens'], ['label' => $isEdit ? 'Modifier' : 'Nouveau']];
 
 $vTitle   = $_POST['titre'] ?? $property['titre'] ?? '';
 $vRef     = $_POST['reference'] ?? $property['reference'] ?? '';
@@ -223,7 +223,7 @@ $vImages  = isset($_POST['action'])
           </div>
         <?php endif; ?>
 
-        <form method="POST" action="<?= $b ?>/admin/bien-edit.php<?= $isEdit ? '?id=' . $id : '' ?>" enctype="multipart/form-data">
+        <form method="POST" action="<?= $b ?>/admin/bien-edit<?= $isEdit ? '?id=' . $id : '' ?>" enctype="multipart/form-data">
           <input type="hidden" name="action" value="save_property">
           <input type="hidden" name="id" value="<?= $id ?>">
 
@@ -234,7 +234,7 @@ $vImages  = isset($_POST['action'])
                 <p class="card-subtitle">Renseignez les détails du bien pour l'afficher sur le catalogue et le site public.</p>
               </div>
               <div style="display: flex; gap: 10px;">
-                <a href="<?= $b ?>/admin/biens.php" class="btn btn-outline btn-sm">Annuler</a>
+                <a href="<?= $b ?>/admin/biens" class="btn btn-outline btn-sm">Annuler</a>
                 <button type="submit" class="btn btn-primary btn-sm">
                   <?= admin_icon('check', 16) ?>
                   <span>Enregistrer le bien</span>
@@ -478,7 +478,7 @@ $vImages  = isset($_POST['action'])
             </div>
 
             <div class="card-footer">
-              <a href="<?= $b ?>/admin/biens.php" class="btn btn-outline">Annuler</a>
+              <a href="<?= $b ?>/admin/biens" class="btn btn-outline">Annuler</a>
               <button type="submit" class="btn btn-primary">
                 <?= admin_icon('check', 16) ?>
                 <span><?= $isEdit ? 'Enregistrer les modifications' : 'Créer et publier le bien' ?></span>

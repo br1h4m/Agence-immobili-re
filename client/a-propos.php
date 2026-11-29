@@ -156,8 +156,8 @@ if ($team_res && $team_res->num_rows > 0) {
         <h2 class="cta-title">Discutons de votre projet</h2>
         <p class="cta-subtitle">Passez nous voir à l'agence ou contactez-nous dès aujourd'hui.</p>
         <div class="cta-actions">
-          <a href="<?= $b ?>/client/contact.php" class="btn btn-primary btn-lg">Prendre contact</a>
-          <a href="<?= $b ?>/client/biens.php" class="btn btn-outline-light btn-lg">Explorer nos biens</a>
+          <a href="<?= $b ?>/client/contact" class="btn btn-primary btn-lg">Prendre contact</a>
+          <a href="<?= $b ?>/client/biens" class="btn btn-outline-light btn-lg">Explorer nos biens</a>
         </div>
       </div>
     </section>

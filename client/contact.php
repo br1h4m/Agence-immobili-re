@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
         $stmtIns->bind_param("sssss", $nom, $email, $phone, $sujet, $message);
         $stmtIns->execute();
 
-        header('Location: ' . $b . '/client/contact.php?sent=1#contact-page-form');
+        header('Location: ' . $b . '/client/contact?sent=1#contact-page-form');
         exit;
     }
 }
@@ -163,7 +163,7 @@ if (empty($wa_num)) $wa_num = '213555123456';
 
           <!-- Formulaire de contact direct en PHP POST -->
           <div>
-            <form class="contact-form" id="contact-page-form" method="POST" action="<?= $b ?>/client/contact.php">
+            <form class="contact-form" id="contact-page-form" method="POST" action="<?= $b ?>/client/contact">
               <input type="hidden" name="action" value="send_contact">
               <input type="hidden" name="subject" value="Prise de contact générale">
 

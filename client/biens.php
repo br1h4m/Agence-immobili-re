@@ -235,7 +235,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
         <p class="section-lead">Découvrez notre sélection de propriétés disponibles à la vente et à la location.</p>
 
         <div style="margin: 32px auto 0; max-width: 920px; text-align: left;">
-          <form class="search-bar search-bar--compact" action="<?= $b ?>/client/biens.php" method="GET" role="search" aria-label="Recherche rapide" data-search-bar>
+          <form class="search-bar search-bar--compact" action="<?= $b ?>/client/biens" method="GET" role="search" aria-label="Recherche rapide" data-search-bar>
             <div class="search-field">
               <label for="sb-transaction">Transaction</label>
               <select id="sb-transaction" name="transaction">
@@ -294,7 +294,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
               </button>
             </div>
 
-            <form class="filters-form" id="filters-form" data-filters-form method="GET" action="<?= $b ?>/client/biens.php">
+            <form class="filters-form" id="filters-form" data-filters-form method="GET" action="<?= $b ?>/client/biens">
               <!-- Recherche rapide dans les filtres -->
               <fieldset class="filter-group">
                 <legend>Recherche rapide</legend>
@@ -401,7 +401,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
               </div>
 
               <div class="filters-actions" style="display: flex; gap: 8px;">
-                <a href="<?= $b ?>/client/biens.php" class="btn btn-outline" id="btn-reset-filters" style="text-align:center; flex: 1; border-color: #A09A8F; color: var(--color-text);">Réinitialiser</a>
+                <a href="<?= $b ?>/client/biens" class="btn btn-outline" id="btn-reset-filters" style="text-align:center; flex: 1; border-color: #A09A8F; color: var(--color-text);">Réinitialiser</a>
                 <button type="submit" class="btn btn-primary" style="flex: 1; font-weight: 600; box-shadow: 0 2px 8px rgba(181, 154, 106, 0.4); cursor: pointer;">Filtrer</button>
               </div>
             </form>
@@ -436,7 +436,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
                   <div class="property-grid-empty" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; background: var(--color-surface); border-radius: var(--radius-md); border: 1px solid var(--color-border-soft);">
                     <p style="font-size: 1.15rem; font-weight: 500; margin-bottom: 8px;">Aucun bien ne correspond à vos critères de recherche.</p>
                     <p class="text-muted" style="margin-bottom: 24px;">Essayez d'élargir vos critères ou de réinitialiser les filtres.</p>
-                    <a href="<?= $b ?>/client/biens.php" class="btn btn-outline" id="btn-empty-reset">Réinitialiser les filtres</a>
+                    <a href="<?= $b ?>/client/biens" class="btn btn-outline" id="btn-empty-reset">Réinitialiser les filtres</a>
                   </div>
                 <?php else: ?>
                   <?php foreach ($biens as $bien): ?>
@@ -573,7 +573,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
       }
 
       function renderCard(p) {
-        var url = BASE_URL + '/client/bien.php?id=' + p.id;
+        var url = BASE_URL + '/client/bien?id=' + p.id;
         var trans = p.transaction === 'Louer' ? 'À louer' : 'À vendre';
         var loc = escapeHtml(p.commune || '');
         if (p.quartier) loc += ' · ' + escapeHtml(p.quartier);
@@ -727,7 +727,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
           gridSlot.innerHTML = '<div class="property-grid-empty" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; background: var(--color-surface); border-radius: var(--radius-md); border: 1px solid var(--color-border-soft);">' +
             '<p style="font-size: 1.15rem; font-weight: 500; margin-bottom: 8px;">Aucun bien ne correspond à vos critères de recherche.</p>' +
             '<p class="text-muted" style="margin-bottom: 24px;">Essayez d\'élargir vos critères ou de réinitialiser les filtres.</p>' +
-            '<a href="' + BASE_URL + '/client/biens.php" class="btn btn-outline" id="btn-empty-reset-js">Réinitialiser les filtres</a>' +
+            '<a href="' + BASE_URL + '/client/biens" class="btn btn-outline" id="btn-empty-reset-js">Réinitialiser les filtres</a>' +
           '</div>';
           if (loadMoreBtn) loadMoreBtn.style.display = 'none';
           document.getElementById('btn-empty-reset-js')?.addEventListener('click', function(e) {

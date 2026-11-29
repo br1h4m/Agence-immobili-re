@@ -5,22 +5,22 @@
 declare(strict_types=1);
 
 $activePage = $activePage ?? 'dashboard';
-$b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
+$b = defined('BASE_URL') ? BASE_URL : '';
 $unreadCounts = isset($conn) ? get_unread_counts($conn) : ['demandes' => 0, 'fiches' => 0];
 $totalDemandes = $unreadCounts['demandes'] + $unreadCounts['fiches'];
 
 $menuItems = [
-    ['key' => 'dashboard',     'label' => 'Tableau de bord',   'href' => $b . '/admin/index.php',         'icon' => 'dashboard'],
-    ['key' => 'biens',         'label' => 'Biens immobiliers', 'href' => $b . '/admin/biens.php',         'icon' => 'building'],
-    ['key' => 'demandes',      'label' => 'Demandes',          'href' => $b . '/admin/demandes.php',      'icon' => 'mail',      'badge' => $totalDemandes,            'badge_id' => 'badge-demandes'],
-    ['key' => 'fiches-client', 'label' => 'Fiches client',     'href' => $b . '/admin/fiches-client.php', 'icon' => 'file-text', 'badge' => $unreadCounts['fiches'],   'badge_id' => 'badge-fiches-client'],
-    ['key' => 'utilisateurs',  'label' => 'Utilisateurs',      'href' => $b . '/admin/utilisateurs.php',  'icon' => 'users'],
-    ['key' => 'parametres',    'label' => 'Paramètres',        'href' => $b . '/admin/parametres.php',    'icon' => 'settings'],
+    ['key' => 'dashboard',     'label' => 'Tableau de bord',   'href' => $b . '/admin/',              'icon' => 'dashboard'],
+    ['key' => 'biens',         'label' => 'Biens immobiliers', 'href' => $b . '/admin/biens',         'icon' => 'building'],
+    ['key' => 'demandes',      'label' => 'Demandes',          'href' => $b . '/admin/demandes',      'icon' => 'mail',      'badge' => $totalDemandes,            'badge_id' => 'badge-demandes'],
+    ['key' => 'fiches-client', 'label' => 'Fiches client',     'href' => $b . '/admin/fiches-client', 'icon' => 'file-text', 'badge' => $unreadCounts['fiches'],   'badge_id' => 'badge-fiches-client'],
+    ['key' => 'utilisateurs',  'label' => 'Utilisateurs',      'href' => $b . '/admin/utilisateurs',  'icon' => 'users'],
+    ['key' => 'parametres',    'label' => 'Paramètres',        'href' => $b . '/admin/parametres',    'icon' => 'settings'],
 ];
 ?>
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Navigation administration">
   <div class="sidebar-brand">
-    <a href="<?= $b ?>/admin/index.php" class="brand-link">
+    <a href="<?= $b ?>/admin/" class="brand-link">
       <img src="<?= $b ?>/assets/images/logo.svg" alt="Imolode" class="brand-logo" width="30" height="30">
       <div class="brand-info">
         <span class="brand-title">Imolode</span>
@@ -60,7 +60,7 @@ $menuItems = [
   </nav>
 
   <div class="sidebar-footer">
-    <a href="<?= $b ?>/client/index.php" target="_blank" rel="noopener" class="sidebar-external-link" title="Voir le site public">
+    <a href="<?= $b ?>/client/" target="_blank" rel="noopener" class="sidebar-external-link" title="Voir le site public">
       <span><?= admin_icon('external', 16) ?></span>
       <span class="sidebar-label">Voir le site public</span>
     </a>

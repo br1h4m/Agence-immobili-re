@@ -12,7 +12,7 @@ $activePage = 'fiches-client';
 $pageHeading = 'Fiches client & Dossiers';
 $breadcrumbs = [['label' => 'Fiches client']];
 $b = BASE_URL;
-$topbarAction = ['label' => 'Nouveau dossier (public)', 'href' => $b . '/client/fiche-client.php', 'target' => '_blank', 'icon' => 'external'];
+$topbarAction = ['label' => 'Nouveau dossier (public)', 'href' => $b . '/client/fiche-client', 'target' => '_blank', 'icon' => 'external'];
 
 // -------------------------------------------------------------------------
 // 1. TÃ©lÃ©chargement du modÃ¨le d'import CSV / Excel
@@ -44,7 +44,7 @@ $status      = trim((string)($_GET['status'] ?? ''));
 $openId      = (int)($_GET['id'] ?? 0);
 
 $filterQs = http_build_query(array_filter(['search' => $search, 'transaction' => $transaction, 'typeBien' => $typeBien, 'status' => $status]));
-$selfUrl = $b . '/admin/fiches-client.php' . ($filterQs ? '?' . $filterQs : '');
+$selfUrl = $b . '/admin/fiches-client' . ($filterQs ? '?' . $filterQs : '');
 
 // -------------------------------------------------------------------------
 // 2. Traitements POST
@@ -200,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
         }
-        header('Location: ' . $b . '/admin/fiches-client.php');
+        header('Location: ' . $b . '/admin/fiches-client');
         exit;
     }
 }
@@ -288,8 +288,8 @@ if (isset($_GET['export'])) {
     exit;
 }
 
-$exportPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&' : '');
-$openLinkPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&' : '');
+$exportPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : '');
+$openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : '');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -374,7 +374,7 @@ $openLinkPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&
         </div>
 
         <!-- Filtres PHP GET -->
-        <form method="GET" action="<?= $b ?>/admin/fiches-client.php" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
+        <form method="GET" action="<?= $b ?>/admin/fiches-client" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
           <div class="search-input-wrap">
             <span class="admin-icon"><?= admin_icon('search', 16) ?></span>
             <input type="text" name="search" placeholder="Rechercher par rÃ©fÃ©rence, nom, prÃ©nom, tÃ©lÃ©phone..." value="<?= e($search) ?>">
@@ -402,7 +402,7 @@ $openLinkPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&
             </select>
 
             <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-            <a href="<?= $b ?>/admin/fiches-client.php" class="btn btn-outline btn-sm">Effacer</a>
+            <a href="<?= $b ?>/admin/fiches-client" class="btn btn-outline btn-sm">Effacer</a>
           </div>
         </form>
 
@@ -659,7 +659,7 @@ $openLinkPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&
         </button>
 
         <div style="display: flex; gap: 8px;">
-          <a href="<?= $b ?>/admin/imprimer.php?source=fiche&id=<?= (int)$drawerFiche['id'] ?>" target="_blank" class="btn btn-outline btn-sm">
+          <a href="<?= $b ?>/admin/imprimer?source=fiche&id=<?= (int)$drawerFiche['id'] ?>" target="_blank" class="btn btn-outline btn-sm">
             <?= admin_icon('printer', 14) ?> Imprimer
           </a>
           <?php if (!empty($drawerFiche['telephone'])): ?>
@@ -672,7 +672,7 @@ $openLinkPrefix = $b . '/admin/fiches-client.php?' . ($filterQs ? $filterQs . '&
 
   <?php
   $importModalTitle = 'Importer des fiches client';
-  $importActionUrl = $b . '/admin/fiches-client.php';
+  $importActionUrl = $b . '/admin/fiches-client';
   include __DIR__ . '/includes/import_modal.php';
   include __DIR__ . '/includes/footer_scripts.php';
   ?>

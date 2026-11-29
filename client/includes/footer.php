@@ -5,7 +5,7 @@
 declare(strict_types=1);
 
 $year = date('Y');
-$b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
+$b = defined('BASE_URL') ? BASE_URL : '';
 
 if (isset($conn) && $conn instanceof mysqli) {
     $param_res = $conn->query("SELECT `cle`, `valeur` FROM `parametres` WHERE `cle` IN ('address', 'agence_adresse', 'agence_telephone', 'phone', 'email', 'agence_email', 'facebook', 'manager', 'manager_role')");
@@ -43,7 +43,7 @@ if (empty($agency_wa)) $agency_wa = '213555123456';
     <div class="footer-grid">
       <!-- Colonne 1 : Présentation de l'agence -->
       <div class="footer-col footer-col--brand">
-        <a href="<?= $b ?>/client/index.php" class="brand brand--footer">
+        <a href="<?= $b ?>/client/" class="brand brand--footer">
           <img src="<?= $b ?>/assets/images/logo.svg" alt="Logo Imolode" class="brand-logo" width="30" height="30" loading="lazy">
           <span class="brand-name">Imolode</span>
         </a>
@@ -69,13 +69,13 @@ if (empty($agency_wa)) $agency_wa = '213555123456';
       <div class="footer-col">
         <h4 class="footer-heading">Navigation</h4>
         <ul class="footer-list">
-          <li><a href="<?= $b ?>/client/index.php">Accueil</a></li>
-          <li><a href="<?= $b ?>/client/biens.php">Nos biens</a></li>
-          <li><a href="<?= $b ?>/client/services.php">Services</a></li>
-          <li><a href="<?= $b ?>/client/estimation.php">Estimation</a></li>
-          <li><a href="<?= $b ?>/client/a-propos.php">À propos</a></li>
-          <li><a href="<?= $b ?>/client/contact.php">Contact</a></li>
-          <li><a href="<?= $b ?>/client/fiche-client.php">Fiche client</a></li>
+          <li><a href="<?= $b ?>/client/">Accueil</a></li>
+          <li><a href="<?= $b ?>/client/biens">Nos biens</a></li>
+          <li><a href="<?= $b ?>/client/services">Services</a></li>
+          <li><a href="<?= $b ?>/client/estimation">Estimation</a></li>
+          <li><a href="<?= $b ?>/client/a-propos">À propos</a></li>
+          <li><a href="<?= $b ?>/client/contact">Contact</a></li>
+          <li><a href="<?= $b ?>/client/fiche-client">Fiche client</a></li>
         </ul>
       </div>
 
@@ -83,10 +83,10 @@ if (empty($agency_wa)) $agency_wa = '213555123456';
       <div class="footer-col">
         <h4 class="footer-heading">Services</h4>
         <ul class="footer-list">
-          <li><a href="<?= $b ?>/client/biens.php?transaction=Acheter">Acheter</a></li>
-          <li><a href="<?= $b ?>/client/biens.php?transaction=Louer">Louer</a></li>
-          <li><a href="<?= $b ?>/client/estimation.php">Estimer mon bien</a></li>
-          <li><a href="<?= $b ?>/client/services.php#honoraires">Barème des honoraires</a></li>
+          <li><a href="<?= $b ?>/client/biens?transaction=Acheter">Acheter</a></li>
+          <li><a href="<?= $b ?>/client/biens?transaction=Louer">Louer</a></li>
+          <li><a href="<?= $b ?>/client/estimation">Estimer mon bien</a></li>
+          <li><a href="<?= $b ?>/client/services#honoraires">Barème des honoraires</a></li>
         </ul>
       </div>
 
@@ -117,9 +117,9 @@ if (empty($agency_wa)) $agency_wa = '213555123456';
     <div class="footer-bottom">
       <p>© <?= $year ?> Imolode. Agence Immobilière Agréée. Tous droits réservés.</p>
       <ul class="footer-legal">
-        <li><a href="<?= $b ?>/client/a-propos.php">À propos</a></li>
-        <li><a href="<?= $b ?>/client/contact.php">Contact</a></li>
-        <li><a href="<?= $b ?>/admin/login.php">Portail Gestion</a></li>
+        <li><a href="<?= $b ?>/client/a-propos">À propos</a></li>
+        <li><a href="<?= $b ?>/client/contact">Contact</a></li>
+        <li><a href="<?= $b ?>/admin/login">Portail Gestion</a></li>
       </ul>
     </div>
   </div>

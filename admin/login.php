@@ -12,13 +12,13 @@ $b = BASE_URL;
 if (isset($_GET['logout'])) {
     unset($_SESSION['admin_user']);
     session_destroy();
-    header('Location: ' . $b . '/admin/login.php');
+    header('Location: ' . $b . '/admin/login');
     exit;
 }
 
 // Déjà authentifié -> redirection vers tableau de bord
 if (!empty($_SESSION['admin_user']['id'])) {
-    $dest = !empty($_GET['redirect']) ? (string)$_GET['redirect'] : ($b . '/admin/index.php');
+    $dest = !empty($_GET['redirect']) ? (string)$_GET['redirect'] : ($b . '/admin/');
     header('Location: ' . $dest);
     exit;
 }
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'avatar'    => $user['avatar'] ?? null
                 ];
                 $redirectPost = trim((string)($_POST['redirect'] ?? $_GET['redirect'] ?? ''));
-                $dest = ($redirectPost !== '' && str_starts_with($redirectPost, '/')) ? $redirectPost : ($b . '/admin/index.php');
+                $dest = ($redirectPost !== '' && str_starts_with($redirectPost, '/')) ? $redirectPost : ($b . '/admin/');
                 header('Location: ' . $dest);
                 exit;
             }
@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="login-alert"><?= e($loginError) ?></div>
     <?php endif; ?>
 
-    <form method="POST" action="<?= $b ?>/admin/login.php<?= !empty($_GET['redirect']) ? '?redirect=' . urlencode((string)$_GET['redirect']) : '' ?>">
+    <form method="POST" action="<?= $b ?>/admin/login<?= !empty($_GET['redirect']) ? '?redirect=' . urlencode((string)$_GET['redirect']) : '' ?>">
       <input type="hidden" name="redirect" value="<?= e($_GET['redirect'] ?? '') ?>">
 
       <div class="form-group" style="margin-bottom: 16px;">
@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="<?= $b ?>/client/index.php" style="font-size: 0.82rem; color: var(--admin-text-muted); text-decoration: underline;">
+      <a href="<?= $b ?>/client/" style="font-size: 0.82rem; color: var(--admin-text-muted); text-decoration: underline;">
         &larr; Retourner sur le site public
       </a>
     </div>

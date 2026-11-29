@@ -12,7 +12,7 @@ $activePage = 'biens';
 $pageHeading = 'Biens immobiliers';
 $breadcrumbs = [['label' => 'Biens']];
 $b = BASE_URL;
-$topbarAction = ['label' => 'Nouveau bien', 'href' => $b . '/admin/bien-edit.php', 'icon' => 'plus'];
+$topbarAction = ['label' => 'Nouveau bien', 'href' => $b . '/admin/bien-edit', 'icon' => 'plus'];
 
 // -------------------------------------------------------------------------
 // 1. Téléchargement du modèle d'import CSV / Excel
@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             set_flash('Le bien a été supprimé avec succès.');
         }
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 
@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $c = count($ids);
             set_flash($c . ' bien' . ($c > 1 ? 's' : '') . ' supprimé' . ($c > 1 ? 's' : '') . ' avec succès.');
         }
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         set_flash('Aucun bien sélectionné pour l\'export.', 'error');
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 
@@ -185,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
         }
-        header('Location: ' . $b . '/admin/biens.php');
+        header('Location: ' . $b . '/admin/biens');
         exit;
     }
 }
@@ -268,7 +268,7 @@ $exportQs = http_build_query(array_filter([
     'status'      => $status,
     'sort'        => $sort,
 ]));
-$exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
+$exportPrefix = $b . '/admin/biens?' . ($exportQs ? $exportQs . '&' : '');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -317,7 +317,7 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
         </div>
 
         <!-- Filtres PHP GET -->
-        <form method="GET" action="<?= $b ?>/admin/biens.php" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
+        <form method="GET" action="<?= $b ?>/admin/biens" class="filters-bar" style="background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 24px;">
           <div class="search-input-wrap">
             <span class="admin-icon"><?= admin_icon('search', 16) ?></span>
             <input type="text" name="search" placeholder="Rechercher par titre, référence, ville..." value="<?= e($search) ?>">
@@ -353,7 +353,7 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
             </select>
 
             <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-            <a href="<?= $b ?>/admin/biens.php" class="btn btn-outline btn-sm">Effacer</a>
+            <a href="<?= $b ?>/admin/biens" class="btn btn-outline btn-sm">Effacer</a>
           </div>
         </form>
 
@@ -364,12 +364,12 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
               <div class="empty-state-icon"><?= admin_icon('building', 28) ?></div>
               <h3 class="empty-state-title">Aucun bien trouvé</h3>
               <p class="empty-state-text">Aucun bien ne correspond à vos critères de recherche actuels.</p>
-              <a href="<?= $b ?>/admin/bien-edit.php" class="btn btn-primary btn-sm">Ajouter un nouveau bien</a>
+              <a href="<?= $b ?>/admin/bien-edit" class="btn btn-primary btn-sm">Ajouter un nouveau bien</a>
             </div>
           </div>
         <?php else: ?>
           <div id="biens-table-wrap">
-            <form method="POST" action="<?= $b ?>/admin/biens.php" id="bulk-form">
+            <form method="POST" action="<?= $b ?>/admin/biens" id="bulk-form">
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -429,7 +429,7 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
                                   <img src="<?= e($thumb) ?>" alt="" class="table-thumb" loading="lazy">
                                 <?php endif; ?>
                                 <div>
-                                  <a href="<?= $b ?>/admin/bien-edit.php?id=<?= (int)$p['id'] ?>" class="table-property-title" title="<?= e($p['titre']) ?>">
+                                  <a href="<?= $b ?>/admin/bien-edit?id=<?= (int)$p['id'] ?>" class="table-property-title" title="<?= e($p['titre']) ?>">
                                     <?= e($p['titre']) ?>
                                   </a>
                                   <span class="table-property-ref">
@@ -460,10 +460,10 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
                             </td>
                             <td style="text-align: right;">
                               <div class="table-actions" style="justify-content: flex-end;">
-                                <a href="<?= $b ?>/client/bien.php?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="btn-icon" title="Voir sur le site public">
+                                <a href="<?= $b ?>/client/bien?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="btn-icon" title="Voir sur le site public">
                                   <?= admin_icon('external', 15) ?>
                                 </a>
-                                <a href="<?= $b ?>/admin/bien-edit.php?id=<?= (int)$p['id'] ?>" class="btn-icon" title="Modifier">
+                                <a href="<?= $b ?>/admin/bien-edit?id=<?= (int)$p['id'] ?>" class="btn-icon" title="Modifier">
                                   <?= admin_icon('edit', 15) ?>
                                 </a>
                                 <button type="button" class="btn-icon btn-icon--danger" title="Supprimer ce bien" onclick="submitDeleteOne(<?= (int)$p['id'] ?>)">
@@ -486,7 +486,7 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
               <input type="hidden" name="id" id="status-prop-id" value="">
               <input type="hidden" name="statut" id="status-prop-val" value="">
             </form>
-            <form method="POST" action="<?= $b ?>/admin/biens.php" id="single-delete-form" style="display:none;">
+            <form method="POST" action="<?= $b ?>/admin/biens" id="single-delete-form" style="display:none;">
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="id" id="delete-prop-id" value="">
             </form>
@@ -498,7 +498,7 @@ $exportPrefix = $b . '/admin/biens.php?' . ($exportQs ? $exportQs . '&' : '');
 
   <?php
   $importModalTitle = 'Importer des biens immobiliers';
-  $importActionUrl = $b . '/admin/biens.php';
+  $importActionUrl = $b . '/admin/biens';
   include __DIR__ . '/includes/import_modal.php';
   include __DIR__ . '/includes/footer_scripts.php';
   ?>

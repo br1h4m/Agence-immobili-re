@@ -5,7 +5,7 @@
  */
 declare(strict_types=1);
 $importModalTitle = $importModalTitle ?? 'Importer CSV / Excel';
-$importActionUrl = $importActionUrl ?? ($_SERVER['PHP_SELF'] ?? '');
+$importActionUrl = $importActionUrl ?? preg_replace('/\.php$/i', '', (string)($_SERVER['PHP_SELF'] ?? ''));
 ?>
 <div class="admin-modal-overlay" id="admin-import-modal">
   <div class="admin-modal-card" style="max-width: 540px; text-align: left;">

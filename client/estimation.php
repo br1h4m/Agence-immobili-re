@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
         $stmt->bind_param("ssssss", $nom, $email, $phone, $sujet, $message, $details);
         $stmt->execute();
 
-        header('Location: ' . $b . '/client/estimation.php?sent=1#estimation-zone');
+        header('Location: ' . $b . '/client/estimation?sent=1#estimation-zone');
         exit;
     }
 }
@@ -109,8 +109,8 @@ $agency_tel_raw = preg_replace('/[^0-9+]/', '', $agency_tel) ?: '0555123456';
               <h2 style="font-size:1.6rem;margin-bottom:12px;">Merci pour votre demande</h2>
               <p class="text-muted" style="max-width:540px;margin:0 auto 24px;">Un conseiller Imolode va étudier les caractéristiques de votre bien et vous recontactera sous 24 à 48 heures avec un dossier d'estimation détaillé.</p>
               <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-                <a class="btn btn-primary" href="<?= $b ?>/client/biens.php">Découvrir nos biens en vente</a>
-                <a class="btn btn-outline" href="<?= $b ?>/client/estimation.php">Estimer un autre bien</a>
+                <a class="btn btn-primary" href="<?= $b ?>/client/biens">Découvrir nos biens en vente</a>
+                <a class="btn btn-outline" href="<?= $b ?>/client/estimation">Estimer un autre bien</a>
               </div>
             </div>
           <?php else: ?>
@@ -121,7 +121,7 @@ $agency_tel_raw = preg_replace('/[^0-9+]/', '', $agency_tel) ?: '0555123456';
               </div>
             <?php endif; ?>
 
-            <form class="stepper-card" id="estimation-form" method="POST" action="<?= $b ?>/client/estimation.php">
+            <form class="stepper-card" id="estimation-form" method="POST" action="<?= $b ?>/client/estimation">
               <input type="hidden" name="action" value="send_estimation">
 
               <!-- Étape 1 : Type de bien -->
@@ -201,7 +201,7 @@ $agency_tel_raw = preg_replace('/[^0-9+]/', '', $agency_tel) ?: '0555123456';
         <h2 class="cta-title">Une question avant d'estimer ?</h2>
         <p class="cta-subtitle">Nos conseillers sont disponibles pour échanger directement par téléphone ou à l'agence.</p>
         <div class="cta-actions">
-          <a href="<?= $b ?>/client/contact.php" class="btn btn-primary btn-lg">Nous contacter</a>
+          <a href="<?= $b ?>/client/contact" class="btn btn-primary btn-lg">Nous contacter</a>
           <a href="tel:<?= e($agency_tel_raw) ?>" class="btn btn-outline-light btn-lg">Appeler un conseiller</a>
         </div>
       </div>

@@ -18,7 +18,7 @@ $services = [
         'desc' => "Trouvez la propriété qui correspond à vos critères et vos exigences. Nous sélectionnons des biens vérifiés et vous accompagnons de la première visite jusqu'à la signature de l'acte authentique chez le notaire.",
         'image' => 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=75',
         'icon' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-        'link' => $b . '/client/biens.php?transaction=Acheter',
+        'link' => $b . '/client/biens?transaction=Acheter',
         'btn' => 'Découvrir les biens en vente'
     ],
     [
@@ -26,7 +26,7 @@ $services = [
         'desc' => "Vendez votre bien au juste prix du marché. Nous assurons la valorisation photographique, la diffusion ciblée, le filtrage des acquéreurs et le suivi notarié rigoureux.",
         'image' => 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=600&q=75',
         'icon' => '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
-        'link' => $b . '/client/contact.php',
+        'link' => $b . '/client/contact',
         'btn' => 'Confier mon bien à la vente'
     ],
     [
@@ -34,7 +34,7 @@ $services = [
         'desc' => "Accédez à un catalogue varié de logements et locaux professionnels. Nous sécurisons la rédaction du bail et l'état des lieux pour une relation locative sereine.",
         'image' => 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=75',
         'icon' => '<path d="m15 5 4 4"/><path d="M13 7 8.7 11.3a2 2 0 0 0-.58 1.23l-.18 3.53a1 1 0 0 0 1.05 1.05l3.53-.18a2 2 0 0 0 1.23-.58L18 12"/><circle cx="7.5" cy="16.5" r="2.5"/>',
-        'link' => $b . '/client/biens.php?transaction=Louer',
+        'link' => $b . '/client/biens?transaction=Louer',
         'btn' => 'Découvrir les biens à louer'
     ],
     [
@@ -42,7 +42,7 @@ $services = [
         'desc' => "Déléguez l'administration de votre patrimoine : encaissement des loyers, gestion des charges, maintenance technique et veille juridique permanente sans contrainte.",
         'image' => 'https://images.unsplash.com/photo-1582407947304-fd86f028f716?auto=format&fit=crop&w=600&q=75',
         'icon' => '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M16 10h.01"/><path d="M8 14h.01"/><path d="M16 14h.01"/>',
-        'link' => $b . '/client/contact.php',
+        'link' => $b . '/client/contact',
         'btn' => 'En savoir plus'
     ],
     [
@@ -50,7 +50,7 @@ $services = [
         'desc' => "Obtenez un avis de valeur professionnel et objectif basé sur les transactions réelles de votre secteur géographique et les spécificités de votre bien.",
         'image' => 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=600&q=75',
         'icon' => '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
-        'link' => $b . '/client/estimation.php',
+        'link' => $b . '/client/estimation',
         'btn' => 'Estimer mon bien gratuitement'
     ]
 ];
@@ -161,8 +161,8 @@ $services = [
         <h2 class="cta-title">Une question sur nos prestations ?</h2>
         <p class="cta-subtitle">Nos conseillers sont disponibles pour échanger directement et vous accompagner.</p>
         <div class="cta-actions">
-          <a href="<?= $b ?>/client/contact.php" class="btn btn-primary btn-lg">Nous contacter</a>
-          <a href="<?= $b ?>/client/estimation.php" class="btn btn-outline-light btn-lg">Estimer mon bien</a>
+          <a href="<?= $b ?>/client/contact" class="btn btn-primary btn-lg">Nous contacter</a>
+          <a href="<?= $b ?>/client/estimation" class="btn btn-outline-light btn-lg">Estimer mon bien</a>
         </div>
       </div>
     </section>

@@ -1,19 +1,35 @@
-RewriteEngine On
+DirectoryIndex index.php index.html
 
-# RewriteBase adaptatif :
-# - Sur InfinityFree (racine du domaine) : RewriteBase /
-# - En local XAMPP dans /immolode-php/   : RewriteBase /immolode-php/
-# La détection se fait côté PHP (BASE_URL auto-détecté dans config/db.php).
+RewriteEngine On
 RewriteBase /
 
-# 1. Rediriger la racine vers /client/
+# 1. Rediriger la racine (et /index.php) vers /client/
 RewriteRule ^$ client/ [L,R=302]
 
-# 2. URLs propres PHP (ex. /client/biens -> /client/biens.php)
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+index\.(?:php|html?)[\s?] [NC]
+RewriteRule ^ /client/ [R=302,L]
+
+# 2. Masquer /index.php et /index.html dans les sous-dossiers (/client/index.php -> /client/)
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+(.+?)/index\.(?:php|html?)[\s?] [NC]
+RewriteRule ^ /%1/ [R=301,L,NE]
+
+# 3. Masquer les extensions .php / .html dans la barre d'adresse (GET/HEAD uniquement)
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.(?:php|html?)[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L,NE]
+
+# 4. Réécriture interne : servir le fichier .php ou .html sans extension dans l'URL
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule ^(.+?)/?$ $1.php [L,QSA]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+?)/?$ $1.html [L,QSA]
 
 ErrorDocument 404 /404.php
 

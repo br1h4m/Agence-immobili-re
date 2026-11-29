@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
 
     $tab = trim((string)($_POST['active_tab'] ?? 'identity'));
     set_flash('Paramètres et contenus mis à jour avec succès !');
-    header('Location: ' . $b . '/admin/parametres.php?tab=' . urlencode($tab));
+    header('Location: ' . $b . '/admin/parametres?tab=' . urlencode($tab));
     exit;
 }
 
@@ -148,7 +148,7 @@ $vServicesImage = $s['cms_services_image'] ?? 'https://images.unsplash.com/photo
       <?php include __DIR__ . '/includes/topbar.php'; ?>
 
       <main class="admin-content">
-        <form method="POST" action="<?= $b ?>/admin/parametres.php" enctype="multipart/form-data" style="max-width: 1040px;">
+        <form method="POST" action="<?= $b ?>/admin/parametres" enctype="multipart/form-data" style="max-width: 1040px;">
           <input type="hidden" name="action" value="save_settings">
           <input type="hidden" name="active_tab" id="active-tab-input" value="<?= e($activeTab) ?>">
 

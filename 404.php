@@ -32,7 +32,7 @@ $b = BASE_URL;
       <span class="section-eyebrow">Erreur 404</span>
       <h1 class="section-title" style="font-family:var(--font-serif);font-weight:500;margin-top:8px">Page introuvable</h1>
       <p class="section-lead">La page que vous cherchez n'existe pas ou a été déplacée.</p>
-      <a class="btn btn-primary" href="<?= $b ?>/client/index.php" style="margin-top:24px">Retour à l'accueil</a>
+      <a class="btn btn-primary" href="<?= $b ?>/client/" style="margin-top:24px">Retour à l'accueil</a>
     </div>
   </main>
 

@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         );
         $stmtIns->execute();
 
-        header('Location: ' . $b . '/client/fiche-client.php?success=1&ref=' . urlencode($ref));
+        header('Location: ' . $b . '/client/fiche-client?success=1&ref=' . urlencode($ref));
         exit;
     }
 }
@@ -277,9 +277,9 @@ $valTypeBien    = $_POST['type_bien'] ?? '';
               </p>
 
               <div class="success-actions">
-                <a href="<?= $b ?>/client/biens.php" class="btn btn-primary">Parcourir nos biens</a>
-                <a href="<?= $b ?>/client/index.php" class="btn btn-outline">Retour à l'accueil</a>
-                <a href="<?= $b ?>/client/fiche-client.php" class="btn btn-ghost">Constituer un autre dossier</a>
+                <a href="<?= $b ?>/client/biens" class="btn btn-primary">Parcourir nos biens</a>
+                <a href="<?= $b ?>/client/" class="btn btn-outline">Retour à l'accueil</a>
+                <a href="<?= $b ?>/client/fiche-client" class="btn btn-ghost">Constituer un autre dossier</a>
               </div>
             </div>
 
@@ -296,7 +296,7 @@ $valTypeBien    = $_POST['type_bien'] ?? '';
               </div>
             <?php endif; ?>
 
-            <form id="fiche-client-form" method="POST" action="<?= $b ?>/client/fiche-client.php" enctype="multipart/form-data" novalidate>
+            <form id="fiche-client-form" method="POST" action="<?= $b ?>/client/fiche-client" enctype="multipart/form-data" novalidate>
               <input type="hidden" name="action" value="save_fiche">
               <input type="hidden" name="signature_data" id="signature-data" value="">
 

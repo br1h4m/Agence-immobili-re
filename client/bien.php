@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
         $stmtIns->bind_param("sssssi", $nom, $email, $phone, $sujet, $message, $bienIdParam);
         $stmtIns->execute();
 
-        header('Location: ' . $b . '/client/bien.php?id=' . $postBienId . '&sent=1#contact-panel-box');
+        header('Location: ' . $b . '/client/bien?id=' . $postBienId . '&sent=1#contact-panel-box');
         exit;
     }
 }
@@ -128,12 +128,12 @@ if ($property) {
         <div style="padding:120px 0;text-align:center">
           <h1 class="section-title">Bien introuvable</h1>
           <p class="text-muted" style="margin-bottom: 24px;">Ce bien n'existe pas ou n'est plus disponible à la vente ou à la location.</p>
-          <a class="btn btn-primary" href="<?= $b ?>/client/biens.php">Retour au catalogue des biens</a>
+          <a class="btn btn-primary" href="<?= $b ?>/client/biens">Retour au catalogue des biens</a>
         </div>
       <?php else: ?>
         <nav class="property-breadcrumb" aria-label="Fil d'Ariane">
-          <a href="<?= $b ?>/client/index.php">Accueil</a><span>/</span>
-          <a href="<?= $b ?>/client/biens.php">Nos biens</a><span>/</span>
+          <a href="<?= $b ?>/client/">Accueil</a><span>/</span>
+          <a href="<?= $b ?>/client/biens">Nos biens</a><span>/</span>
           <span><?= e($titre) ?></span>
         </nav>
 
@@ -287,7 +287,7 @@ if ($property) {
               </div>
             <?php endif; ?>
 
-            <form class="contact-form contact-form--compact" method="POST" action="<?= $b ?>/client/bien.php?id=<?= $id ?>" style="gap: 10px;">
+            <form class="contact-form contact-form--compact" method="POST" action="<?= $b ?>/client/bien?id=<?= $id ?>" style="gap: 10px;">
               <input type="hidden" name="action" value="send_contact">
               <input type="hidden" name="bien_id" value="<?= $id ?>">
               <input type="hidden" name="subject" value="Demande d'information — <?= e($titre) ?> (Réf: <?= e($property['reference']) ?>)">

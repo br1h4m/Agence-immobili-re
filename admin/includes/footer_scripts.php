@@ -3,7 +3,7 @@
  * admin/includes/footer_scripts.php - Petites interactions UI (thème, sidebar, dropdown, profil, lightbox, toast, synchronisation temps réel)
  */
 declare(strict_types=1);
-$b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
+$b = defined('BASE_URL') ? BASE_URL : '';
 ?>
 <script>
   (function() {
@@ -43,7 +43,7 @@ $b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
       if (window.history.length > 1 && document.referrer && document.referrer.indexOf('/admin') !== -1) {
         window.history.back();
       } else {
-        window.location.href = BASE_URL + '/admin/index.php';
+        window.location.href = BASE_URL + '/admin/';
       }
     });
 
@@ -197,7 +197,7 @@ $b = defined('BASE_URL') ? BASE_URL : '/immolode-php';
     };
 
     window.syncAdminBadges = function() {
-      fetch(BASE_URL + '/api/stats.php', { cache: 'no-store' })
+      fetch(BASE_URL + '/api/stats', { cache: 'no-store' })
         .then(function(res) { return res.json(); })
         .then(function(data) {
           if (!data) return;
