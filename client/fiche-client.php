@@ -32,11 +32,18 @@ if (isset($_GET['sig']) && $_GET['sig'] === '1' && !empty($_GET['ref'])) {
         exit;
     }
     $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
-    $mime = match ($ext) {
-        'jpg', 'jpeg' => 'image/jpeg',
-        'webp'        => 'image/webp',
-        default       => 'image/png',
-    };
+    switch ($ext) {
+        case 'jpg':
+        case 'jpeg':
+            $mime = 'image/jpeg';
+            break;
+        case 'webp':
+            $mime = 'image/webp';
+            break;
+        default:
+            $mime = 'image/png';
+            break;
+    }
     header('Content-Type: ' . $mime);
     header('Content-Length: ' . (string)filesize($target));
     header('X-Content-Type-Options: nosniff');

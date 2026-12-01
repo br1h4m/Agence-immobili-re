@@ -16,6 +16,36 @@ if (!$isLocalEnv) {
 }
 
 // -----------------------------------------------------------------------
+// En-têtes de sécurité HTTP émis côté PHP (compatibles InfinityFree sans mod_headers)
+// -----------------------------------------------------------------------
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(self)');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'self'; base-uri 'self'; form-action 'self';");
+}
+
+// -----------------------------------------------------------------------
+// Compatibilité PHP 7.4 (si l'hébergeur exécute une version antérieure à PHP 8)
+// -----------------------------------------------------------------------
+if (!function_exists('str_contains')) {
+    function str_contains(string $haystack, string $needle): bool {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $haystack, string $needle): bool {
+        return $needle === '' || strncmp($haystack, $needle, strlen($needle)) === 0;
+    }
+}
+if (!function_exists('str_ends_with')) {
+    function str_ends_with(string $haystack, string $needle): bool {
+        return $needle === '' || substr($haystack, -strlen($needle)) === $needle;
+    }
+}
+
+// -----------------------------------------------------------------------
 // BASE_URL : site hébergé à la racine du domaine (InfinityFree & htdocs local)
 // -----------------------------------------------------------------------
 if (!defined('BASE_URL')) {

@@ -93,13 +93,23 @@ if ($bathrooms !== null && $bathrooms > 0) {
     $params[] = $bathrooms;
 }
 
-$orderClause = match ($sort) {
-    'price-asc'    => "ORDER BY `prix` ASC",
-    'price-desc'   => "ORDER BY `prix` DESC",
-    'surface-asc'  => "ORDER BY `surface` ASC",
-    'surface-desc' => "ORDER BY `surface` DESC",
-    default        => "ORDER BY `date_creation` DESC",
-};
+switch ($sort) {
+    case 'price-asc':
+        $orderClause = "ORDER BY `prix` ASC";
+        break;
+    case 'price-desc':
+        $orderClause = "ORDER BY `prix` DESC";
+        break;
+    case 'surface-asc':
+        $orderClause = "ORDER BY `surface` ASC";
+        break;
+    case 'surface-desc':
+        $orderClause = "ORDER BY `surface` DESC";
+        break;
+    default:
+        $orderClause = "ORDER BY `date_creation` DESC";
+        break;
+}
 
 $sql = "SELECT * FROM `properties` WHERE " . implode(' AND ', $conditions) . " " . $orderClause;
 $stmt = $conn->prepare($sql);
