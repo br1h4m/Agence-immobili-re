@@ -24,7 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
     }
     $message = trim((string)($_POST['message'] ?? ''));
 
-    if ($phone === '' && $email === '') {
+    if (!csrf_is_valid()) {
+        $contactError = 'Votre session a expiré ou la requête est invalide. Veuillez actualiser la page et réessayer.';
+    } elseif ($phone === '' && $email === '') {
         $contactError = 'Veuillez renseigner un numéro de téléphone ou une adresse e-mail.';
     } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $contactError = 'Format d\'adresse e-mail invalide.';
@@ -49,7 +51,7 @@ $phone        = $settings['agence_telephone'] ?? $settings['phone'] ?? '+213 555
 $email        = $settings['agence_email'] ?? $settings['email'] ?? 'contact@immolode.dz';
 $address      = $settings['agence_adresse'] ?? $settings['address'] ?? '12 rue Didouche Mourad, Béjaïa 06000, Algérie';
 $hours        = $settings['agence_horaires'] ?? $settings['hours'] ?? 'Dim – Jeu : 9h00 – 17h30 · Sam : 9h00 – 13h00';
-$fb_url       = $settings['facebook'] ?? 'https://facebook.com/imolode';
+$fb_url       = safe_external_href($settings['facebook'] ?? '', 'https://facebook.com/imolode');
 $wa_num       = preg_replace('/[^0-9]/', '', $settings['agence_whatsapp'] ?? $settings['whatsapp'] ?? $phone);
 if (empty($wa_num)) $wa_num = '213555123456';
 ?>
@@ -164,6 +166,7 @@ if (empty($wa_num)) $wa_num = '213555123456';
           <!-- Formulaire de contact direct en PHP POST -->
           <div>
             <form class="contact-form" id="contact-page-form" method="POST" action="<?= $b ?>/client/contact">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="send_contact">
               <input type="hidden" name="subject" value="Prise de contact générale">
 
@@ -245,7 +248,7 @@ if (empty($wa_num)) $wa_num = '213555123456';
           return;
         }
 
-        var fullAddress = <?= json_encode($address) ?> || '12 rue Didouche Mourad, Béjaïa 06000, Algérie';
+        var fullAddress = <?= safe_json_for_script($address) ?> || '12 rue Didouche Mourad, Béjaïa 06000, Algérie';
 
         var defaultLat = 36.7511, defaultLng = 5.0567;
         var lowerAddr = fullAddress.toLowerCase();
@@ -262,7 +265,13 @@ if (empty($wa_num)) $wa_num = '213555123456';
         }).addTo(map);
 
         var marker = L.marker([defaultLat, defaultLng]).addTo(map);
-        marker.bindPopup('<strong>Imolode — Agence Immobilière</strong><br>' + fullAddress).openPopup();
+        var popupEl = document.createElement('div');
+        var popupTitle = document.createElement('strong');
+        popupTitle.textContent = 'Imolode — Agence Immobilière';
+        popupEl.appendChild(popupTitle);
+        popupEl.appendChild(document.createElement('br'));
+        popupEl.appendChild(document.createTextNode(fullAddress));
+        marker.bindPopup(popupEl).openPopup();
 
         try {
           var cleanQuery = fullAddress.replace(/,\s*Algérie/i, '').trim();

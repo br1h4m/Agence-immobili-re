@@ -4,21 +4,13 @@
  */
 declare(strict_types=1);
 
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/admin_helpers.php';
 
 $b = BASE_URL;
 
-// Déconnexion si demandée via ?logout=1
-if (isset($_GET['logout'])) {
-    unset($_SESSION['admin_user']);
-    session_destroy();
-    header('Location: ' . $b . '/admin/login');
-    exit;
-}
-
-// Déjà authentifié -> redirection vers tableau de bord
+// Déjà authentifié -> redirection sécurisée vers tableau de bord
 if (!empty($_SESSION['admin_user']['id'])) {
-    $dest = !empty($_GET['redirect']) ? (string)$_GET['redirect'] : ($b . '/admin/');
+    $dest = safe_admin_redirect($_GET['redirect'] ?? '', $b . '/admin/');
     header('Location: ' . $dest);
     exit;
 }
@@ -26,47 +18,183 @@ if (!empty($_SESSION['admin_user']['id'])) {
 $loginError = '';
 $emailVal = '';
 
+/**
+ * Helpers légers de protection anti-brute-force (par IP + table login_attempts).
+ */
+function ensure_login_attempts_table(mysqli $conn): bool {
+    static $checked = null;
+    if ($checked !== null) return $checked;
+    try {
+        $conn->query("
+            CREATE TABLE IF NOT EXISTS `login_attempts` (
+                `ip_hash` VARCHAR(64) NOT NULL PRIMARY KEY,
+                `attempts` INT NOT NULL DEFAULT 0,
+                `first_attempt_at` INT NOT NULL DEFAULT 0,
+                `locked_until` INT NOT NULL DEFAULT 0
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+        $checked = true;
+    } catch (Throwable $e) {
+        $checked = false;
+    }
+    return $checked;
+}
+
+function get_client_ip_hash(): string {
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    return hash('sha256', 'immolode_auth_' . $ip);
+}
+
+function check_login_lockout(mysqli $conn): int {
+    $now = time();
+    $sessionLocked = (int)($_SESSION['login_locked_until'] ?? 0);
+    if ($sessionLocked > $now) {
+        return $sessionLocked - $now;
+    }
+    if (!ensure_login_attempts_table($conn)) {
+        return 0;
+    }
+    try {
+        $ipHash = get_client_ip_hash();
+        $stmt = $conn->prepare("SELECT `attempts`, `first_attempt_at`, `locked_until` FROM `login_attempts` WHERE `ip_hash` = ? LIMIT 1");
+        $stmt->bind_param("s", $ipHash);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        if ($row && (int)$row['locked_until'] > $now) {
+            return (int)$row['locked_until'] - $now;
+        }
+    } catch (Throwable $e) {
+    }
+    return 0;
+}
+
+function record_failed_login(mysqli $conn): void {
+    $now = time();
+    $window = 900; // 15 minutes
+    $maxAttempts = 5;
+
+    $sAttempts = (int)($_SESSION['login_attempts_count'] ?? 0);
+    $sFirst = (int)($_SESSION['login_attempts_first'] ?? 0);
+    if ($sFirst === 0 || ($now - $sFirst) > $window) {
+        $sAttempts = 1;
+        $sFirst = $now;
+    } else {
+        $sAttempts++;
+    }
+    $_SESSION['login_attempts_count'] = $sAttempts;
+    $_SESSION['login_attempts_first'] = $sFirst;
+    if ($sAttempts >= $maxAttempts) {
+        $_SESSION['login_locked_until'] = $now + $window;
+    }
+
+    if (!ensure_login_attempts_table($conn)) return;
+    try {
+        $ipHash = get_client_ip_hash();
+        $stmt = $conn->prepare("SELECT `attempts`, `first_attempt_at` FROM `login_attempts` WHERE `ip_hash` = ? LIMIT 1");
+        $stmt->bind_param("s", $ipHash);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $attempts = 1;
+        $first = $now;
+        if ($row && ($now - (int)$row['first_attempt_at']) <= $window) {
+            $attempts = (int)$row['attempts'] + 1;
+            $first = (int)$row['first_attempt_at'];
+        }
+        $lockedUntil = ($attempts >= $maxAttempts) ? ($now + $window) : 0;
+        $up = $conn->prepare("
+            INSERT INTO `login_attempts` (`ip_hash`, `attempts`, `first_attempt_at`, `locked_until`)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                `attempts` = VALUES(`attempts`),
+                `first_attempt_at` = VALUES(`first_attempt_at`),
+                `locked_until` = VALUES(`locked_until`)
+        ");
+        $up->bind_param("siii", $ipHash, $attempts, $first, $lockedUntil);
+        $up->execute();
+    } catch (Throwable $e) {
+    }
+}
+
+function clear_failed_logins(mysqli $conn): void {
+    unset($_SESSION['login_attempts_count'], $_SESSION['login_attempts_first'], $_SESSION['login_locked_until']);
+    if (!ensure_login_attempts_table($conn)) return;
+    try {
+        $ipHash = get_client_ip_hash();
+        $del = $conn->prepare("DELETE FROM `login_attempts` WHERE `ip_hash` = ?");
+        $del->bind_param("s", $ipHash);
+        $del->execute();
+    } catch (Throwable $e) {
+    }
+}
+
+$safeRedirectValue = safe_admin_redirect($_GET['redirect'] ?? ($_POST['redirect'] ?? ''), '');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim((string)($_POST['email'] ?? ''));
     $password = (string)($_POST['password'] ?? '');
     $emailVal = $email;
 
-    if ($email === '' || $password === '') {
+    $remainingLock = check_login_lockout($conn);
+
+    if (!csrf_is_valid()) {
+        $loginError = 'Session expirée ou requête invalide. Veuillez actualiser la page et réessayer.';
+    } elseif ($remainingLock > 0) {
+        $mins = (int)ceil($remainingLock / 60);
+        $loginError = "Trop de tentatives échouées. Veuillez patienter {$mins} minute(s) avant de réessayer.";
+    } elseif ($email === '' || $password === '') {
         $loginError = 'Veuillez renseigner tous les champs.';
     } else {
-        // Raccourci local pratique admin / admin
-        if ($email === 'admin' && $password === 'admin') {
-            $email = 'admin@immolode.dz';
-            $password = 'admin123';
-        }
-
         $cleanEmail = strtolower($email);
         $stmt = $conn->prepare("SELECT * FROM `utilisateurs` WHERE LOWER(`email`) = ? AND `actif` = 1 LIMIT 1");
         $stmt->bind_param("s", $cleanEmail);
         $stmt->execute();
         $user = $stmt->get_result()->fetch_assoc();
 
-        if (!$user) {
+        $valid = false;
+        if ($user) {
+            $storedHash = (string)$user['mot_de_passe'];
+            $hashInfo = password_get_info($storedHash);
+            if ($hashInfo['algo'] !== null) {
+                $valid = password_verify($password, $storedHash);
+                if ($valid && password_needs_rehash($storedHash, PASSWORD_BCRYPT)) {
+                    $newHash = password_hash($password, PASSWORD_BCRYPT);
+                    $upd = $conn->prepare("UPDATE `utilisateurs` SET `mot_de_passe` = ? WHERE `id` = ?");
+                    $uidTmp = (int)$user['id'];
+                    $upd->bind_param("si", $newHash, $uidTmp);
+                    $upd->execute();
+                }
+            } elseif ($storedHash !== '' && hash_equals($storedHash, $password)) {
+                // Migration transparente d'un éventuel ancien mot de passe en clair vers Bcrypt
+                $valid = true;
+                $newHash = password_hash($password, PASSWORD_BCRYPT);
+                $upd = $conn->prepare("UPDATE `utilisateurs` SET `mot_de_passe` = ? WHERE `id` = ?");
+                $uidTmp = (int)$user['id'];
+                $upd->bind_param("si", $newHash, $uidTmp);
+                $upd->execute();
+            }
+        }
+
+        if (!$valid) {
+            record_failed_login($conn);
             $loginError = 'Identifiants incorrects ou compte inactif.';
         } else {
-            $valid = password_verify($password, (string)$user['mot_de_passe']) || ($password === $user['mot_de_passe']);
-            if (!$valid) {
-                $loginError = 'Mot de passe incorrect.';
-            } else {
-                $_SESSION['admin_user'] = [
-                    'id'        => (int)$user['id'],
-                    'nom'       => $user['nom'],
-                    'email'     => $user['email'],
-                    'role'      => $user['role'],
-                    'poste'     => $user['poste'] ?? 'Gestionnaire',
-                    'telephone' => $user['telephone'] ?? '',
-                    'avatar'    => $user['avatar'] ?? null
-                ];
-                $redirectPost = trim((string)($_POST['redirect'] ?? $_GET['redirect'] ?? ''));
-                $dest = ($redirectPost !== '' && str_starts_with($redirectPost, '/')) ? $redirectPost : ($b . '/admin/');
-                header('Location: ' . $dest);
-                exit;
-            }
+            clear_failed_logins($conn);
+            session_regenerate_id(true);
+            unset($_SESSION['csrf_token']);
+            csrf_token();
+
+            $_SESSION['admin_user'] = [
+                'id'        => (int)$user['id'],
+                'nom'       => $user['nom'],
+                'email'     => $user['email'],
+                'role'      => $user['role'],
+                'poste'     => $user['poste'] ?? 'Gestionnaire',
+                'telephone' => $user['telephone'] ?? '',
+                'avatar'    => $user['avatar'] ?? null
+            ];
+            $dest = safe_admin_redirect((string)($_POST['redirect'] ?? $_GET['redirect'] ?? ''), $b . '/admin/');
+            header('Location: ' . $dest);
+            exit;
         }
     }
 }
@@ -95,12 +223,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="login-alert"><?= e($loginError) ?></div>
     <?php endif; ?>
 
-    <form method="POST" action="<?= $b ?>/admin/login<?= !empty($_GET['redirect']) ? '?redirect=' . urlencode((string)$_GET['redirect']) : '' ?>">
-      <input type="hidden" name="redirect" value="<?= e($_GET['redirect'] ?? '') ?>">
+    <form method="POST" action="<?= $b ?>/admin/login<?= $safeRedirectValue !== '' ? '?redirect=' . urlencode($safeRedirectValue) : '' ?>">
+      <?= csrf_field() ?>
+      <input type="hidden" name="redirect" value="<?= e($safeRedirectValue) ?>">
 
       <div class="form-group" style="margin-bottom: 16px;">
         <label class="form-label" for="email">Adresse e-mail</label>
-        <input type="text" id="email" name="email" class="form-input" placeholder="admin@immolode.dz" required autofocus autocomplete="username" value="<?= e($emailVal) ?>">
+        <input type="email" id="email" name="email" class="form-input" placeholder="conseiller@immolode.dz" required autofocus autocomplete="username" value="<?= e($emailVal) ?>">
       </div>
 
       <div class="form-group" style="margin-bottom: 24px;">
@@ -113,26 +242,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </button>
     </form>
 
-    <div class="login-hint-card">
-      <p>Compte de démonstration (Gérant) :</p>
-      <div>E-mail : <code>admin@immolode.dz</code> (ou <code>gahamhocine2@gmail.com</code>)</div>
-      <div>Mot de passe : <code>admin123</code></div>
-      <button type="button" class="login-hint-btn" id="btn-fill-demo">Remplir les identifiants</button>
-    </div>
-
     <div style="text-align: center; margin-top: 24px;">
       <a href="<?= $b ?>/client/" style="font-size: 0.82rem; color: var(--admin-text-muted); text-decoration: underline;">
         &larr; Retourner sur le site public
       </a>
     </div>
   </div>
-
-  <script>
-    document.getElementById('btn-fill-demo')?.addEventListener('click', function() {
-      document.getElementById('email').value = 'gahamhocine2@gmail.com';
-      document.getElementById('password').value = 'admin123';
-      document.getElementById('email').focus();
-    });
-  </script>
 </body>
 </html>

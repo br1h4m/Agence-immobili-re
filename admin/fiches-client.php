@@ -51,6 +51,7 @@ $selfUrl = $b . '/admin/fiches-client' . ($filterQs ? '?' . $filterQs : '');
 // -------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') || isset($_POST['ajax']);
+    csrf_verify_or_abort($isAjax);
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'update_status') {
@@ -72,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['success' => false]);
             exit;
         }
-        header('Location: ' . $_SERVER['REQUEST_URI']);
+        header('Location: ' . safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl));
         exit;
     }
 
@@ -119,20 +120,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (in_array($action, ['bulk_delete', 'bulk_mark_read', 'bulk_export_csv', 'bulk_export_xlsx'], true)) {
         $ids = array_values(array_filter(array_map('intval', (array)($_POST['ids'] ?? [])), fn($v) => $v > 0));
         if (!empty($ids)) {
-            $in = implode(',', $ids);
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $typesBulk = str_repeat('i', count($ids));
             if ($action === 'bulk_delete') {
-                $conn->query("DELETE FROM `fiches_client` WHERE `id` IN ($in)");
-                set_flash(count($ids) . ' dossier(s) supprimÃ©(s).');
+                $stDel = $conn->prepare("DELETE FROM `fiches_client` WHERE `id` IN ($placeholders)");
+                $stDel->bind_param($typesBulk, ...$ids);
+                $stDel->execute();
+                set_flash(count($ids) . ' dossier(s) supprimé(s).');
                 header('Location: ' . $selfUrl);
                 exit;
             }
             if ($action === 'bulk_mark_read') {
-                $conn->query("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` IN ($in)");
-                set_flash(count($ids) . ' dossier(s) marquÃ©(s) comme lu(s).');
+                $stRd = $conn->prepare("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` IN ($placeholders)");
+                $stRd->bind_param($typesBulk, ...$ids);
+                $stRd->execute();
+                set_flash(count($ids) . ' dossier(s) marqué(s) comme lu(s).');
                 header('Location: ' . $selfUrl);
                 exit;
             }
-            $resEx = $conn->query("SELECT * FROM `fiches_client` WHERE `id` IN ($in) ORDER BY `date_creation` DESC");
+            $stEx = $conn->prepare("SELECT * FROM `fiches_client` WHERE `id` IN ($placeholders) ORDER BY `date_creation` DESC");
+            $stEx->bind_param($typesBulk, ...$ids);
+            $stEx->execute();
+            $resEx = $stEx->get_result();
             $expHeaders = ['ID', 'RÃ©fÃ©rence', 'Nom', 'PrÃ©nom', 'TÃ©lÃ©phone', 'Email', 'OpÃ©ration', 'Type de bien', 'Statut', 'Lu', 'Date crÃ©ation'];
             $expRows = [];
             while ($r = $resEx->fetch_assoc()) {
@@ -210,7 +219,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // -------------------------------------------------------------------------
 $drawerFiche = null;
 if ($openId > 0) {
-    $conn->query("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` = " . $openId);
+    $stmtMark = $conn->prepare("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` = ?");
+    $stmtMark->bind_param("i", $openId);
+    $stmtMark->execute();
+
     $stmtOne = $conn->prepare("SELECT * FROM `fiches_client` WHERE `id` = ? LIMIT 1");
     $stmtOne->bind_param("i", $openId);
     $stmtOne->execute();
@@ -418,6 +430,7 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
         <?php else: ?>
           <div id="fiches-table-wrap">
             <form method="POST" action="<?= e($selfUrl) ?>" id="bulk-form">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -526,17 +539,20 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
               </div>
             </form>
 
-            <form method="POST" action="<?= e($_SERVER['REQUEST_URI']) ?>" id="single-status-form" style="display:none;">
+            <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl)) ?>" id="single-status-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="update_status">
               <input type="hidden" name="id" id="st-id" value="">
               <input type="hidden" name="statut" id="st-val" value="">
             </form>
             <form method="POST" action="<?= e($selfUrl) ?>" id="single-read-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="toggle_read">
               <input type="hidden" name="id" id="rd-id" value="">
               <input type="hidden" name="new_read" id="rd-val" value="">
             </form>
             <form method="POST" action="<?= e($selfUrl) ?>" id="single-delete-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="id" id="dl-id" value="">
             </form>
@@ -579,7 +595,8 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
 
         <div style="margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: var(--admin-surface-alt); border-radius: var(--radius-sm);">
           <span style="font-weight: 600; font-size: 0.86rem;">Statut du dossier :</span>
-          <form method="POST" action="<?= e($_SERVER['REQUEST_URI']) ?>" style="margin:0;">
+          <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl)) ?>" style="margin:0;">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="update_status">
             <input type="hidden" name="id" value="<?= (int)$drawerFiche['id'] ?>">
             <select name="statut" class="form-select" style="padding: 6px 12px; font-weight: 600;" onchange="this.form.submit()">
@@ -678,8 +695,11 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
   ?>
 
   <script>
+    var CSRF_TOKEN = <?= safe_json_for_script(csrf_token()) ?>;
+
     function submitFicheStatus(id, val, selectEl) {
       var formData = new FormData();
+      formData.append('_csrf', CSRF_TOKEN);
       formData.append('action', 'update_status');
       formData.append('id', id);
       formData.append('statut', val);
@@ -688,12 +708,12 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
       fetch(window.location.href, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF_TOKEN }
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {
         if (data && data.success) {
-          if (window.showAdminToast) window.showAdminToast('Statut du dossier mis Ã  jour : ' + val);
+          if (window.showAdminToast) window.showAdminToast('Statut du dossier mis à jour : ' + val);
           if (data.counts) {
             window.updateSidebarBadge('demandes', (data.counts.demandes || 0) + (data.counts.fiches || 0));
             window.updateSidebarBadge('fiches-client', data.counts.fiches);
@@ -709,6 +729,7 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
 
     function submitToggleRead(id, nr, btn) {
       var formData = new FormData();
+      formData.append('_csrf', CSRF_TOKEN);
       formData.append('action', 'toggle_read');
       formData.append('id', id);
       formData.append('new_read', nr);
@@ -717,7 +738,7 @@ $openLinkPrefix = $b . '/admin/fiches-client?' . ($filterQs ? $filterQs . '&' : 
       fetch(window.location.href, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF_TOKEN }
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {

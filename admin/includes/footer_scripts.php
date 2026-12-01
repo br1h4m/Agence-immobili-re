@@ -7,7 +7,7 @@ $b = defined('BASE_URL') ? BASE_URL : '';
 ?>
 <script>
   (function() {
-    var BASE_URL = <?= json_encode($b) ?>;
+    var BASE_URL = <?= safe_json_for_script($b) ?>;
 
     // 1. Thème clair / sombre
     function syncThemeIcons() {
@@ -133,7 +133,14 @@ $b = defined('BASE_URL') ? BASE_URL : '';
       }
       var toast = document.createElement('div');
       toast.className = 'admin-toast admin-toast--' + (type || 'success');
-      toast.innerHTML = '<span class="toast-icon">✓</span><span class="toast-message">' + message + '</span>';
+      var iconSpan = document.createElement('span');
+      iconSpan.className = 'toast-icon';
+      iconSpan.textContent = '✓';
+      var msgSpan = document.createElement('span');
+      msgSpan.className = 'toast-message';
+      msgSpan.textContent = String(message || '');
+      toast.appendChild(iconSpan);
+      toast.appendChild(msgSpan);
       container.appendChild(toast);
       setTimeout(function() { toast.classList.add('is-visible'); }, 20);
       setTimeout(function() {
@@ -218,7 +225,7 @@ $b = defined('BASE_URL') ? BASE_URL : '';
     (function() {
       var params = new URLSearchParams(window.location.search);
       var targetId = params.get('id');
-      if (targetId) {
+      if (targetId && /^[a-zA-Z0-9:_-]+$/.test(targetId)) {
         var row = document.querySelector('tr[data-id="' + targetId + '"]') || document.getElementById('row-' + targetId);
         if (row) {
           setTimeout(function() {

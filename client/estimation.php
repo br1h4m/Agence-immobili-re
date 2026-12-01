@@ -30,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
     $phone     = trim((string)($_POST['phone'] ?? ''));
     $message   = trim((string)($_POST['message'] ?? ''));
 
-    if ($phone === '' && $email === '') {
+    if (!csrf_is_valid()) {
+        $estimError = 'Votre session a expiré ou la requête est invalide. Veuillez actualiser la page et réessayer.';
+    } elseif ($phone === '' && $email === '') {
         $estimError = 'Veuillez renseigner un numéro de téléphone ou une adresse e-mail.';
     } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $estimError = 'Format d\'adresse e-mail invalide.';
@@ -122,6 +124,7 @@ $agency_tel_raw = preg_replace('/[^0-9+]/', '', $agency_tel) ?: '0555123456';
             <?php endif; ?>
 
             <form class="stepper-card" id="estimation-form" method="POST" action="<?= $b ?>/client/estimation">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="send_estimation">
 
               <!-- Étape 1 : Type de bien -->

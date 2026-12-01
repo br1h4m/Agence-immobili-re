@@ -33,7 +33,7 @@ if (isset($conn) && $conn instanceof mysqli) {
 $agency_tel = $agency_tel ?? '+213 555 12 34 56';
 $agency_email = $agency_email ?? 'contact@immolode.dz';
 $agency_address = $agency_address ?? '12 rue Didouche Mourad, Béjaïa 06000, Algérie';
-$agency_fb = $agency_fb ?? 'https://facebook.com/imolode';
+$agency_fb = safe_external_href($agency_fb ?? '', 'https://facebook.com/imolode');
 $agency_manager = $agency_manager ?? 'G. Hocine';
 $agency_wa = preg_replace('/[^0-9]/', '', $agency_tel);
 if (empty($agency_wa)) $agency_wa = '213555123456';

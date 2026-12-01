@@ -1,6 +1,6 @@
 <?php
 /**
- * api/stats.php - Statistiques et synchronisation temps réel des notifications admin
+ * api/stats.php - Statistiques et synchronisation temps réel des notifications admin (accès authentifié)
  */
 declare(strict_types=1);
 
@@ -8,9 +8,25 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/admin_helpers.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('Pragma: no-cache');
+
+if (empty($_SESSION['admin_user']['id'])) {
+    http_response_code(401);
+    echo json_encode(['error' => 'Non autorisé']);
+    exit;
+}
+
+$uid = (int)$_SESSION['admin_user']['id'];
+$stmtUser = $conn->prepare("SELECT `id` FROM `utilisateurs` WHERE `id` = ? AND `actif` = 1 LIMIT 1");
+$stmtUser->bind_param("i", $uid);
+$stmtUser->execute();
+if (!$stmtUser->get_result()->fetch_assoc()) {
+    unset($_SESSION['admin_user']);
+    http_response_code(401);
+    echo json_encode(['error' => 'Session invalide']);
+    exit;
+}
 
 try {
     $counts = get_unread_counts($conn);
@@ -40,6 +56,7 @@ try {
         'timestamp'          => time()
     ]);
 } catch (\Throwable $e) {
+    error_log('api/stats error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['error' => $e->getMessage()]);
+    echo json_encode(['error' => 'Erreur interne du serveur']);
 }

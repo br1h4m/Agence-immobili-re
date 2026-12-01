@@ -462,9 +462,9 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
   <!-- Script d'interaction temps réel (JavaScript brut côté client) -->
   <script>
     (function() {
-      var BASE_URL = <?= json_encode($b) ?>;
-      var ALL_PROPERTIES = <?= json_encode($all_properties_data, JSON_UNESCAPED_UNICODE) ?>;
-      var COMMUNES_DATA = <?= json_encode($communes_by_wilaya, JSON_UNESCAPED_UNICODE) ?>;
+      var BASE_URL = <?= safe_json_for_script($b) ?>;
+      var ALL_PROPERTIES = <?= safe_json_for_script($all_properties_data) ?>;
+      var COMMUNES_DATA = <?= safe_json_for_script($communes_by_wilaya) ?>;
 
       // Layout responsive pour filtres
       function adjustLayout() {
@@ -564,7 +564,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
 
       function formatPrice(price, period) {
         var formatted = new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 0 }).format(price).replace(/\s/g, ' ') + ' DA';
-        if (period) formatted += ' / ' + period;
+        if (period) formatted += ' / ' + escapeHtml(period);
         return formatted;
       }
 
@@ -573,7 +573,8 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
       }
 
       function renderCard(p) {
-        var url = BASE_URL + '/client/bien?id=' + p.id;
+        var pid = parseInt(p.id, 10) || 0;
+        var url = BASE_URL + '/client/bien?id=' + pid;
         var trans = p.transaction === 'Louer' ? 'À louer' : 'À vendre';
         var loc = escapeHtml(p.commune || '');
         if (p.quartier) loc += ' · ' + escapeHtml(p.quartier);
@@ -597,7 +598,7 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
           }).join('') + '</ul>';
         }
 
-        return '<article class="property-card" data-property-id="' + p.id + '">' +
+        return '<article class="property-card" data-property-id="' + pid + '">' +
           '<a href="' + url + '" class="property-card-media" aria-label="' + escapeHtml(p.titre) + '">' +
             '<img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.titre) + '" loading="lazy" decoding="async">' +
             '<div class="property-card-badges">' + badges + '</div>' +
@@ -781,8 +782,9 @@ if ($wilaya !== '' && isset($communes_by_wilaya[$wilaya])) {
         var sbPrice = searchBar.querySelector('[name="maxPrice"]');
 
         if (sbTrans && sbTrans.value) {
-          var radio = filterForm.querySelector('input[name="transaction"][value="' + sbTrans.value + '"]');
-          if (radio) radio.checked = true;
+          filterForm.querySelectorAll('input[name="transaction"]').forEach(function(r) {
+            if (r.value === sbTrans.value) r.checked = true;
+          });
         }
         if (sbType) {
           var fType = filterForm.querySelector('select[name="type"]');

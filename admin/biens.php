@@ -51,6 +51,7 @@ $highlightId = (int)($_GET['highlight'] ?? $_GET['id'] ?? 0);
 // 3. Traitements PHP POST (statut, suppression, bulk, export sélection, import)
 // -------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify_or_abort(false);
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'update_status') {
@@ -62,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             set_flash("Statut mis à jour : {$newStatut}");
         }
-        header('Location: ' . $_SERVER['REQUEST_URI']);
+        header('Location: ' . safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $b . '/admin/biens'));
         exit;
     }
 
@@ -81,8 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'bulk_delete') {
         $ids = array_values(array_filter(array_map('intval', (array)($_POST['ids'] ?? [])), fn($v) => $v > 0));
         if (!empty($ids)) {
-            $in = implode(',', $ids);
-            $conn->query("DELETE FROM `properties` WHERE `id` IN ($in)");
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmtDel = $conn->prepare("DELETE FROM `properties` WHERE `id` IN ($placeholders)");
+            $stmtDel->bind_param(str_repeat('i', count($ids)), ...$ids);
+            $stmtDel->execute();
             $c = count($ids);
             set_flash($c . ' bien' . ($c > 1 ? 's' : '') . ' supprimé' . ($c > 1 ? 's' : '') . ' avec succès.');
         }
@@ -93,8 +96,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'bulk_export_xlsx' || $action === 'bulk_export_csv') {
         $ids = array_values(array_filter(array_map('intval', (array)($_POST['ids'] ?? [])), fn($v) => $v > 0));
         if (!empty($ids)) {
-            $in = implode(',', $ids);
-            $resEx = $conn->query("SELECT * FROM `properties` WHERE `id` IN ($in) ORDER BY `date_creation` DESC, `id` DESC");
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmtEx = $conn->prepare("SELECT * FROM `properties` WHERE `id` IN ($placeholders) ORDER BY `date_creation` DESC, `id` DESC");
+            $stmtEx->bind_param(str_repeat('i', count($ids)), ...$ids);
+            $stmtEx->execute();
+            $resEx = $stmtEx->get_result();
             $expHeaders = ['ID', 'Référence', 'Titre', 'Type', 'Transaction', 'Prix (DA)', 'Période', 'Wilaya', 'Commune', 'Quartier', 'Surface (m²)', 'Chambres', 'Salles de bain', 'Statut', 'Date création'];
             $expRows = [];
             while ($r = $resEx->fetch_assoc()) {
@@ -370,6 +376,7 @@ $exportPrefix = $b . '/admin/biens?' . ($exportQs ? $exportQs . '&' : '');
         <?php else: ?>
           <div id="biens-table-wrap">
             <form method="POST" action="<?= $b ?>/admin/biens" id="bulk-form">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -481,12 +488,14 @@ $exportPrefix = $b . '/admin/biens?' . ($exportQs ? $exportQs . '&' : '');
             </form>
 
             <!-- Formulaires POST isolés pour changement rapide de statut / suppression unitaire -->
-            <form method="POST" action="<?= e($_SERVER['REQUEST_URI']) ?>" id="single-status-form" style="display:none;">
+            <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $b . '/admin/biens')) ?>" id="single-status-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="update_status">
               <input type="hidden" name="id" id="status-prop-id" value="">
               <input type="hidden" name="statut" id="status-prop-val" value="">
             </form>
             <form method="POST" action="<?= $b ?>/admin/biens" id="single-delete-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="id" id="delete-prop-id" value="">
             </form>

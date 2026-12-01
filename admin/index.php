@@ -110,10 +110,12 @@ $recentFiches     = $conn->query("SELECT * FROM `fiches_client` ORDER BY `date_c
             <?= admin_icon('building', 16) ?>
             <span>Gérer l'ensemble des biens</span>
           </a>
-          <a href="<?= $b ?>/admin/parametres" class="btn btn-outline">
-            <?= admin_icon('settings', 16) ?>
-            <span>Paramètres de l'agence</span>
-          </a>
+          <?php if (is_super_admin($currentUser)): ?>
+            <a href="<?= $b ?>/admin/parametres" class="btn btn-outline">
+              <?= admin_icon('settings', 16) ?>
+              <span>Paramètres de l'agence</span>
+            </a>
+          <?php endif; ?>
         </div>
 
         <!-- Grille des 2 blocs principaux -->

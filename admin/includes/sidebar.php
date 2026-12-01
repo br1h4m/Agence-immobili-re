@@ -9,14 +9,18 @@ $b = defined('BASE_URL') ? BASE_URL : '';
 $unreadCounts = isset($conn) ? get_unread_counts($conn) : ['demandes' => 0, 'fiches' => 0];
 $totalDemandes = $unreadCounts['demandes'] + $unreadCounts['fiches'];
 
+$isSuperAdmin = is_super_admin($currentUser ?? ($_SESSION['admin_user'] ?? []));
+
 $menuItems = [
     ['key' => 'dashboard',     'label' => 'Tableau de bord',   'href' => $b . '/admin/',              'icon' => 'dashboard'],
     ['key' => 'biens',         'label' => 'Biens immobiliers', 'href' => $b . '/admin/biens',         'icon' => 'building'],
     ['key' => 'demandes',      'label' => 'Demandes',          'href' => $b . '/admin/demandes',      'icon' => 'mail',      'badge' => $totalDemandes,            'badge_id' => 'badge-demandes'],
     ['key' => 'fiches-client', 'label' => 'Fiches client',     'href' => $b . '/admin/fiches-client', 'icon' => 'file-text', 'badge' => $unreadCounts['fiches'],   'badge_id' => 'badge-fiches-client'],
-    ['key' => 'utilisateurs',  'label' => 'Utilisateurs',      'href' => $b . '/admin/utilisateurs',  'icon' => 'users'],
-    ['key' => 'parametres',    'label' => 'Paramètres',        'href' => $b . '/admin/parametres',    'icon' => 'settings'],
 ];
+if ($isSuperAdmin) {
+    $menuItems[] = ['key' => 'utilisateurs', 'label' => 'Utilisateurs', 'href' => $b . '/admin/utilisateurs', 'icon' => 'users'];
+    $menuItems[] = ['key' => 'parametres',   'label' => 'Paramètres',   'href' => $b . '/admin/parametres',   'icon' => 'settings'];
+}
 ?>
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Navigation administration">
   <div class="sidebar-brand">

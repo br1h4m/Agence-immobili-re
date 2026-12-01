@@ -19,9 +19,34 @@ function get_flash(): ?array {
     return null;
 }
 
+function is_super_admin(array $user): bool {
+    return in_array((string)($user['role'] ?? ''), ['Administrateur', 'Gérant'], true);
+}
+
+function safe_admin_redirect(?string $target, string $default): string {
+    $target = trim((string)$target);
+    if ($target === '' || preg_match('/[\x00-\x1F\x7F\\\\]/', $target)) {
+        return $default;
+    }
+    // Refuser les URLs absolues ou protocol-relative (//evil.com)
+    if (str_starts_with($target, '//') || preg_match('#^[a-zA-Z][a-zA-Z0-9+.\-]*:#', $target)) {
+        return $default;
+    }
+    $parsed = @parse_url($target);
+    if ($parsed === false || !empty($parsed['scheme']) || !empty($parsed['host'])) {
+        return $default;
+    }
+    $path = (string)($parsed['path'] ?? '');
+    if ($path !== '/admin' && !str_starts_with($path, '/admin/')) {
+        return $default;
+    }
+    return $target;
+}
+
 function require_admin(mysqli $conn): array {
     if (empty($_SESSION['admin_user']['id'])) {
-        $redirect = urlencode($_SERVER['REQUEST_URI'] ?? (BASE_URL . '/admin/'));
+        $reqUri = safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', BASE_URL . '/admin/');
+        $redirect = urlencode($reqUri);
         header('Location: ' . BASE_URL . '/admin/login?redirect=' . $redirect);
         exit;
     }
@@ -42,6 +67,25 @@ function require_admin(mysqli $conn): array {
     $_SESSION['admin_user'] = $fresh;
     handle_own_profile_post($conn, $fresh);
     return $fresh;
+}
+
+function require_super_admin(mysqli $conn): array {
+    $user = require_admin($conn);
+    if (!is_super_admin($user)) {
+        $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
+            || isset($_POST['ajax']);
+        if ($isAjax) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'error' => 'Accès réservé aux administrateurs.']);
+            exit;
+        }
+        set_flash('Accès réservé aux administrateurs.', 'error');
+        header('Location: ' . BASE_URL . '/admin/');
+        exit;
+    }
+    return $user;
 }
 
 function get_unread_counts(mysqli $conn): array {
@@ -153,19 +197,47 @@ function handle_file_upload(array $fileInfo, string $subfolder = 'properties'): 
     }
 
     $tmpName = (string)$fileInfo['tmp_name'];
-    if ($ext !== 'pdf' && @getimagesize($tmpName) === false) {
-        throw new RuntimeException('Le fichier sélectionné n\'est pas une image valide.');
+    $detectedMime = '';
+    if (function_exists('finfo_open')) {
+        $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo) {
+            $detectedMime = (string)@finfo_file($finfo, $tmpName);
+            @finfo_close($finfo);
+        }
+    }
+
+    if ($ext === 'pdf') {
+        $header = @file_get_contents($tmpName, false, null, 0, 5);
+        if ($header !== '%PDF-') {
+            throw new RuntimeException('Le fichier PDF sélectionné est invalide ou corrompu.');
+        }
+        if ($detectedMime !== '' && !in_array($detectedMime, ['application/pdf', 'application/x-pdf', 'application/octet-stream'], true)) {
+            throw new RuntimeException('Type MIME non autorisé pour un document PDF.');
+        }
+        $finalExt = 'pdf';
+    } else {
+        $imgInfo = @getimagesize($tmpName);
+        $mimeMap = [
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            'image/gif'  => 'gif',
+        ];
+        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || !isset($mimeMap[(string)($imgInfo['mime'] ?? '')])) {
+            throw new RuntimeException('Le fichier sélectionné n\'est pas une image valide.');
+        }
+        $finalExt = $mimeMap[(string)$imgInfo['mime']];
     }
 
     $targetDir = ROOT_PATH . '/uploads/' . $safeFolder;
-    if (!is_dir($targetDir)) {
-        @mkdir($targetDir, 0775, true);
+    if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+        throw new RuntimeException('Impossible de créer le dossier de destination.');
     }
 
-    $safeName = bin2hex(random_bytes(8)) . '_' . time() . '.' . $ext;
+    $safeName = bin2hex(random_bytes(8)) . '_' . time() . '.' . $finalExt;
     $dest = $targetDir . '/' . $safeName;
 
-    $ok = is_uploaded_file($tmpName) ? @move_uploaded_file($tmpName, $dest) : @rename($tmpName, $dest);
+    $ok = is_uploaded_file($tmpName) ? move_uploaded_file($tmpName, $dest) : rename($tmpName, $dest);
     if (!$ok) {
         throw new RuntimeException('Impossible d\'enregistrer le fichier sur le serveur.');
     }
@@ -175,29 +247,33 @@ function handle_file_upload(array $fileInfo, string $subfolder = 'properties'): 
 
 function save_base64_file(string $base64Data, string $subfolder = 'signatures', string $prefix = 'sig'): ?string {
     if ($base64Data === '') return null;
-    if (str_starts_with($base64Data, 'http://') || str_starts_with($base64Data, 'https://') || str_starts_with($base64Data, '/uploads/')) {
-        return $base64Data;
+
+    if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+\/=\s]+)$/i', $base64Data, $m)) {
+        return null;
     }
 
-    $ext = 'png';
-    if (preg_match('/^data:(?:image|application)\/([a-zA-Z0-9.+-]+);base64,/', $base64Data, $m)) {
-        $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-        $raw = strtolower($m[1]);
-        $ext = match ($raw) {
-            'jpeg' => 'jpg',
-            'svg+xml' => 'svg',
-            'pdf' => 'pdf',
-            default => preg_replace('/[^a-z0-9]/', '', $raw) ?: 'png'
-        };
+    $decoded = base64_decode(preg_replace('/\s+/', '', $m[2]) ?? '', true);
+    if ($decoded === false || strlen($decoded) === 0 || strlen($decoded) > 2 * 1024 * 1024) {
+        return null;
     }
 
-    $decoded = base64_decode($base64Data, true);
-    if ($decoded === false || strlen($decoded) === 0) return null;
+    $imgInfo = @getimagesizefromstring($decoded);
+    $mimeMap = [
+        'image/png'  => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    ];
+    if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || !isset($mimeMap[(string)($imgInfo['mime'] ?? '')])) {
+        return null;
+    }
+    $ext = $mimeMap[(string)$imgInfo['mime']];
 
     $allowedFolders = ['properties', 'avatars', 'cms', 'documents', 'signatures'];
     $safeFolder = in_array($subfolder, $allowedFolders, true) ? $subfolder : 'signatures';
     $targetDir = ROOT_PATH . '/uploads/' . $safeFolder;
-    if (!is_dir($targetDir)) @mkdir($targetDir, 0775, true);
+    if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+        return null;
+    }
 
     $fileName = (preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix) ?: 'file') . '_' . time() . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
     if (file_put_contents($targetDir . '/' . $fileName, $decoded) === false) return null;
@@ -229,6 +305,9 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
         return;
     }
 
+    csrf_verify_or_abort(false);
+    $returnUrl = safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', BASE_URL . '/admin/');
+
     $id = (int)$currentUser['id'];
     $nom = trim((string)($_POST['profile_nom'] ?? ''));
     $email = strtolower(trim((string)($_POST['profile_email'] ?? '')));
@@ -240,19 +319,31 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
         $avatar = '';
     }
 
+    if ($avatar !== '' && !is_safe_url_or_upload($avatar, true)) {
+        set_flash("L'URL d'avatar saisie n'est pas autorisée.", 'error');
+        header('Location: ' . $returnUrl);
+        exit;
+    }
+
     if (isset($_FILES['profile_avatar_file']) && $_FILES['profile_avatar_file']['error'] !== UPLOAD_ERR_NO_FILE) {
         try {
             $avatar = handle_file_upload($_FILES['profile_avatar_file'], 'avatars');
         } catch (Throwable $ex) {
             set_flash($ex->getMessage(), 'error');
-            header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
+            header('Location: ' . $returnUrl);
             exit;
         }
     }
 
     if ($err = validate_algerian_user_fields($nom, $email, $tel)) {
         set_flash($err, 'error');
-        header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
+        header('Location: ' . $returnUrl);
+        exit;
+    }
+
+    if ($password !== '' && mb_strlen($password) < 8) {
+        set_flash('Le nouveau mot de passe doit contenir au moins 8 caractères.', 'error');
+        header('Location: ' . $returnUrl);
         exit;
     }
 
@@ -268,6 +359,6 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
     $stmt->execute();
 
     set_flash('Profil mis à jour avec succès !');
-    header('Location: ' . ($_SERVER['REQUEST_URI'] ?? BASE_URL . '/admin/'));
+    header('Location: ' . $returnUrl);
     exit;
 }

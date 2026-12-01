@@ -102,12 +102,17 @@ $flash = get_flash();
         <button type="button" class="topbar-dropdown-item" id="topbar-menu-profile" style="width:100%; border:0; background:none; text-align:left;">
           <?= admin_icon('user', 16) ?> <span>Mon Profil</span>
         </button>
-        <a href="<?= $b ?>/admin/parametres" class="topbar-dropdown-item">
-          <?= admin_icon('settings', 16) ?> <span>Paramètres</span>
-        </a>
-        <a href="<?= $b ?>/admin/logout" class="topbar-dropdown-item" style="color: var(--admin-danger);">
-          <?= admin_icon('logout', 16) ?> <span>Déconnexion</span>
-        </a>
+        <?php if (is_super_admin($u)): ?>
+          <a href="<?= $b ?>/admin/parametres" class="topbar-dropdown-item">
+            <?= admin_icon('settings', 16) ?> <span>Paramètres</span>
+          </a>
+        <?php endif; ?>
+        <form method="POST" action="<?= $b ?>/admin/logout" style="margin:0;">
+          <?= csrf_field() ?>
+          <button type="submit" class="topbar-dropdown-item" style="width:100%; border:0; background:none; text-align:left; color: var(--admin-danger);">
+            <?= admin_icon('logout', 16) ?> <span>Déconnexion</span>
+          </button>
+        </form>
       </div>
     </div>
   </div>
@@ -132,7 +137,8 @@ $flash = get_flash();
       </button>
     </div>
 
-    <form method="POST" action="<?= e($_SERVER['REQUEST_URI'] ?? ($b . '/admin/')) ?>" enctype="multipart/form-data">
+    <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $b . '/admin/')) ?>" enctype="multipart/form-data">
+      <?= csrf_field() ?>
       <input type="hidden" name="global_action" value="update_own_profile">
       <input type="hidden" name="remove_avatar" id="profile-remove-flag" value="">
 

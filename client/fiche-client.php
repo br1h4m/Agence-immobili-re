@@ -11,20 +11,62 @@ require_once __DIR__ . '/../config/admin_helpers.php';
 $activePage = 'fiche-client';
 $b = BASE_URL;
 
+// Streaming sécurisé de la signature pour la session ayant soumis le dossier
+if (isset($_GET['sig']) && $_GET['sig'] === '1' && !empty($_GET['ref'])) {
+    $refGet = trim((string)$_GET['ref']);
+    $sessionRef = (string)($_SESSION['last_fiche_ref'] ?? '');
+    if ($sessionRef === '' || !hash_equals($sessionRef, $refGet)) {
+        http_response_code(403);
+        exit;
+    }
+    $stmtSig = $conn->prepare("SELECT `signature` FROM `fiches_client` WHERE `reference` = ? LIMIT 1");
+    $stmtSig->bind_param("s", $refGet);
+    $stmtSig->execute();
+    $sigRow = $stmtSig->get_result()->fetch_assoc();
+    $sigPath = trim((string)($sigRow['signature'] ?? ''));
+    $sigBase = basename($sigPath);
+    $baseDir = realpath(ROOT_PATH . '/uploads/signatures');
+    $target  = ($baseDir && $sigBase !== '') ? realpath($baseDir . DIRECTORY_SEPARATOR . $sigBase) : false;
+    if (!$baseDir || !$target || !is_file($target) || !str_starts_with($target, $baseDir . DIRECTORY_SEPARATOR)) {
+        http_response_code(404);
+        exit;
+    }
+    $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
+    $mime = match ($ext) {
+        'jpg', 'jpeg' => 'image/jpeg',
+        'webp'        => 'image/webp',
+        default       => 'image/png',
+    };
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . (string)filesize($target));
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'");
+    header('Cache-Control: private, no-store, max-age=0');
+    readfile($target);
+    exit;
+}
+
 $errors = [];
 $createdFiche = null;
 
-// Si redirection après succès
+// Si redirection après succès : n'afficher le récapitulatif qu'à la session ayant soumis le dossier
 if (isset($_GET['success']) && $_GET['success'] === '1' && !empty($_GET['ref'])) {
     $refGet = trim((string)$_GET['ref']);
-    $stmtGet = $conn->prepare("SELECT * FROM `fiches_client` WHERE `reference` = ? LIMIT 1");
-    $stmtGet->bind_param("s", $refGet);
-    $stmtGet->execute();
-    $createdFiche = $stmtGet->get_result()->fetch_assoc();
+    $sessionRef = (string)($_SESSION['last_fiche_ref'] ?? '');
+    if ($sessionRef !== '' && hash_equals($sessionRef, $refGet)) {
+        $stmtGet = $conn->prepare("SELECT * FROM `fiches_client` WHERE `reference` = ? LIMIT 1");
+        $stmtGet->bind_param("s", $refGet);
+        $stmtGet->execute();
+        $createdFiche = $stmtGet->get_result()->fetch_assoc();
+    }
 }
 
 // Traitement PHP POST du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_fiche') {
+    if (!csrf_is_valid()) {
+        $errors['csrf'] = 'Votre session a expiré ou la requête est invalide. Veuillez actualiser la page et réessayer.';
+    }
+
     $nom         = trim((string)($_POST['nom'] ?? ''));
     $prenom      = trim((string)($_POST['prenom'] ?? ''));
     $telephone   = trim((string)($_POST['telephone'] ?? ''));
@@ -52,11 +94,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     if ($typeBien === '') {
         $errors['type_bien'] = 'Veuillez sélectionner le type de bien immobilier concerné.';
     }
+    if ($sigData === '' || !preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,/i', $sigData)) {
+        $errors['signature'] = 'Veuillez apposer votre signature dans la zone prévue avant de valider.';
+    }
 
     $pieceUrl = null;
     if (!isset($_FILES['piece_identite']) || $_FILES['piece_identite']['error'] === UPLOAD_ERR_NO_FILE) {
         $errors['file'] = "Veuillez joindre une copie de votre pièce d'identité (image ou PDF).";
-    } elseif (empty($errors)) {
+    }
+
+    if (empty($errors)) {
         try {
             $pieceUrl = handle_file_upload($_FILES['piece_identite'], 'documents');
         } catch (Throwable $ex) {
@@ -64,13 +111,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         }
     }
 
-    if ($sigData === '' || !str_starts_with($sigData, 'data:image/')) {
-        $errors['signature'] = 'Veuillez apposer votre signature dans la zone prévue avant de valider.';
+    $savedSig = null;
+    if (empty($errors)) {
+        $savedSig = save_base64_file($sigData, 'signatures', 'sig');
+        if ($savedSig === null) {
+            if ($pieceUrl !== null) {
+                $uploadedReal = realpath(ROOT_PATH . $pieceUrl);
+                $docsBase = realpath(ROOT_PATH . '/uploads/documents');
+                if ($uploadedReal && $docsBase && str_starts_with($uploadedReal, $docsBase . DIRECTORY_SEPARATOR)) {
+                    @unlink($uploadedReal);
+                }
+            }
+            $errors['signature'] = 'Signature électronique invalide ou corrompue. Veuillez signer à nouveau.';
+        }
     }
 
     if (empty($errors)) {
-        $savedSig = save_base64_file($sigData, 'signatures', 'sig') ?: $sigData;
-        $ref = 'IML-DOS-' . date('Y') . '-' . rand(1000, 9999);
+        $ref = 'IML-DOS-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(4)));
 
         $stmtIns = $conn->prepare("
             INSERT INTO `fiches_client` (
@@ -85,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         );
         $stmtIns->execute();
 
+        $_SESSION['last_fiche_ref'] = $ref;
         header('Location: ' . $b . '/client/fiche-client?success=1&ref=' . urlencode($ref));
         exit;
     }
@@ -263,7 +321,7 @@ $valTypeBien    = $_POST['type_bien'] ?? '';
                     <span class="recap-label">Signature électronique enregistrée</span>
                     <div>
                       <?php if (!empty($createdFiche['signature'])): ?>
-                        <img src="<?= e(asset_url($createdFiche['signature'])) ?>" alt="Signature du client" class="recap-signature-thumb">
+                        <img src="<?= $b ?>/client/fiche-client?sig=1&ref=<?= urlencode((string)$createdFiche['reference']) ?>" alt="Signature du client" class="recap-signature-thumb">
                       <?php else: ?>
                         <span>Signature électronique validée</span>
                       <?php endif; ?>
@@ -297,6 +355,7 @@ $valTypeBien    = $_POST['type_bien'] ?? '';
             <?php endif; ?>
 
             <form id="fiche-client-form" method="POST" action="<?= $b ?>/client/fiche-client" enctype="multipart/form-data" novalidate>
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="save_fiche">
               <input type="hidden" name="signature_data" id="signature-data" value="">
 
@@ -647,7 +706,12 @@ $valTypeBien    = $_POST['type_bien'] ?? '';
         if (isImg) {
           var reader = new FileReader();
           reader.onload = function(ev) {
-            mediaSlot.innerHTML = '<img src="' + ev.target.result + '" alt="Aperçu" class="upload-thumbnail">';
+            mediaSlot.innerHTML = '';
+            var thumb = document.createElement('img');
+            thumb.src = ev.target.result;
+            thumb.alt = 'Aperçu';
+            thumb.className = 'upload-thumbnail';
+            mediaSlot.appendChild(thumb);
           };
           reader.readAsDataURL(file);
         } else {

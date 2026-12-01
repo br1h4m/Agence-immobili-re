@@ -47,6 +47,7 @@ $formError = '';
 
 // Traitement PHP POST (Création ou Mise à jour)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_property') {
+    csrf_verify_or_abort(false);
     $editId     = (int)($_POST['id'] ?? $id);
     $titre      = trim((string)($_POST['titre'] ?? ''));
     $ref        = trim((string)($_POST['reference'] ?? ''));
@@ -81,8 +82,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $equipJson  = json_encode($features, JSON_UNESCAPED_UNICODE);
     $desc       = trim((string)($_POST['description'] ?? ''));
 
-    // Collecte des images conservées + fichiers uploadés + URLs
-    $imgs = array_values(array_filter(array_map('trim', (array)($_POST['images_list'] ?? []))));
+    // Collecte des images conservées (filtrées par schéma sûr) + fichiers uploadés + URLs
+    $imgs = array_values(array_filter(
+        array_map('trim', (array)($_POST['images_list'] ?? [])),
+        fn(string $u): bool => $u !== '' && is_safe_url_or_upload($u, true)
+    ));
     if (!empty($_FILES['upload_files']['name']) && is_array($_FILES['upload_files']['name'])) {
         $countFiles = count($_FILES['upload_files']['name']);
         for ($i = 0; $i < $countFiles; $i++) {
@@ -224,6 +228,7 @@ $vImages  = isset($_POST['action'])
         <?php endif; ?>
 
         <form method="POST" action="<?= $b ?>/admin/bien-edit<?= $isEdit ? '?id=' . $id : '' ?>" enctype="multipart/form-data">
+          <?= csrf_field() ?>
           <input type="hidden" name="action" value="save_property">
           <input type="hidden" name="id" value="<?= $id ?>">
 
@@ -539,7 +544,7 @@ $vImages  = isset($_POST['action'])
   <script>
     (function() {
       // 1. Liaison Wilaya -> Communes
-      var locations = <?= json_encode($locations, JSON_UNESCAPED_UNICODE) ?>;
+      var locations = <?= safe_json_for_script($locations) ?>;
       var wSelect = document.getElementById('prop-wilaya-select');
       var cSelect = document.getElementById('prop-city-select');
       wSelect?.addEventListener('change', function() {
@@ -556,6 +561,7 @@ $vImages  = isset($_POST['action'])
       // 2. Ajout image par URL + Aperçu upload local
       var container = document.getElementById('images-container');
       function appendImageCard(url) {
+        if (!/^(https?:\/\/|\/)/i.test(String(url || '').trim())) return;
         var card = document.createElement('div');
         card.className = 'image-preview-card';
         var hidden = document.createElement('input');

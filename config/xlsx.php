@@ -16,8 +16,8 @@ function xlsx_is_valid_zip(string $filePath): bool {
 
 function xlsx_read_zip_entries(string $binary): array {
     $len = strlen($binary);
-    if ($len < 22) {
-        throw new RuntimeException('Archive .xlsx invalide ou corrompue.');
+    if ($len < 22 || $len > 10 * 1024 * 1024) {
+        throw new RuntimeException('Archive .xlsx invalide, corrompue ou trop volumineuse (10 Mo max).');
     }
 
     $searchStart = max(0, $len - 65557);
@@ -29,7 +29,11 @@ function xlsx_read_zip_entries(string $binary): array {
 
     $eocd = unpack('vtotalEntries/VcdSize/VcdOffset', substr($binary, $eocdPos + 10, 10));
     $cdOffset = (int)$eocd['cdOffset'];
-    $totalEntries = (int)$eocd['totalEntries'];
+    $totalEntries = min(100, (int)$eocd['totalEntries']);
+
+    $maxEntryBytes = 10 * 1024 * 1024;
+    $maxTotalBytes = 30 * 1024 * 1024;
+    $totalExtracted = 0;
 
     $entries = [];
     $pos = $cdOffset;
@@ -44,21 +48,35 @@ function xlsx_read_zip_entries(string $binary): array {
         $name = substr($binary, $pos + 46, $hdr['nameLen']);
         $pos += 46 + $hdr['nameLen'] + $hdr['extraLen'] + $hdr['commentLen'];
 
+        $compSize = (int)$hdr['compSize'];
+        $uncompSize = (int)$hdr['uncompSize'];
+        if ($compSize < 0 || $compSize > $maxEntryBytes || $uncompSize > $maxEntryBytes) {
+            continue;
+        }
+
         $localOffset = (int)$hdr['localOffset'];
         if ($localOffset + 30 > $len || substr($binary, $localOffset, 4) !== "PK\x03\x04") {
             continue;
         }
         $loc = unpack('vnameLen/vextraLen', substr($binary, $localOffset + 26, 4));
         $dataStart = $localOffset + 30 + $loc['nameLen'] + $loc['extraLen'];
-        $rawData = substr($binary, $dataStart, (int)$hdr['compSize']);
+        if ($dataStart + $compSize > $len) {
+            continue;
+        }
+        $rawData = substr($binary, $dataStart, $compSize);
 
+        $data = false;
         if ((int)$hdr['method'] === 0) {
-            $entries[$name] = $rawData;
+            $data = $rawData;
         } elseif ((int)$hdr['method'] === 8) {
-            $inflated = @gzinflate($rawData);
-            if ($inflated !== false) {
-                $entries[$name] = $inflated;
+            $data = @gzinflate($rawData, $maxEntryBytes);
+        }
+        if ($data !== false) {
+            $totalExtracted += strlen($data);
+            if ($totalExtracted > $maxTotalBytes) {
+                throw new RuntimeException('Archive .xlsx rejetée : taille décompressée excessive.');
             }
+            $entries[$name] = $data;
         }
     }
     return $entries;
@@ -101,7 +119,7 @@ function xlsx_parse_file(string $filePath): array {
 
     $sharedStrings = [];
     if (isset($entries['xl/sharedStrings.xml'])) {
-        $ssXml = @simplexml_load_string($entries['xl/sharedStrings.xml']);
+        $ssXml = @simplexml_load_string($entries['xl/sharedStrings.xml'], 'SimpleXMLElement', LIBXML_NONET);
         if ($ssXml !== false) {
             foreach ($ssXml->si as $si) {
                 if (isset($si->t)) {
@@ -121,8 +139,8 @@ function xlsx_parse_file(string $filePath): array {
 
     $sheetEntryName = 'xl/worksheets/sheet1.xml';
     if (isset($entries['xl/_rels/workbook.xml.rels'], $entries['xl/workbook.xml'])) {
-        $wbXml = @simplexml_load_string($entries['xl/workbook.xml']);
-        $relsXml = @simplexml_load_string($entries['xl/_rels/workbook.xml.rels']);
+        $wbXml = @simplexml_load_string($entries['xl/workbook.xml'], 'SimpleXMLElement', LIBXML_NONET);
+        $relsXml = @simplexml_load_string($entries['xl/_rels/workbook.xml.rels'], 'SimpleXMLElement', LIBXML_NONET);
         if ($wbXml !== false && $relsXml !== false && isset($wbXml->sheets->sheet[0])) {
             $rAttrs = $wbXml->sheets->sheet[0]->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships');
             $firstRid = (string)($rAttrs['id'] ?? '');
@@ -145,7 +163,7 @@ function xlsx_parse_file(string $filePath): array {
         throw new RuntimeException('Aucune feuille de calcul trouvée dans le fichier Excel.');
     }
 
-    $sheetXml = @simplexml_load_string($entries[$sheetEntryName]);
+    $sheetXml = @simplexml_load_string($entries[$sheetEntryName], 'SimpleXMLElement', LIBXML_NONET);
     if ($sheetXml === false || !isset($sheetXml->sheetData)) {
         throw new RuntimeException('Impossible de lire les données de la feuille Excel.');
     }
@@ -210,7 +228,7 @@ function xlsx_parse_xml_or_html(string $content): array {
     if (stripos($content, '<Workbook') !== false || stripos($content, '<ss:Row') !== false || stripos($content, '<Row') !== false) {
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
-        $loaded = $dom->loadXML($content);
+        $loaded = $dom->loadXML($content, LIBXML_NONET);
         libxml_clear_errors();
         if ($loaded) {
             foreach ($dom->getElementsByTagName('Row') as $rowNode) {
@@ -240,7 +258,7 @@ function xlsx_parse_xml_or_html(string $content): array {
     if (stripos($content, '<table') !== false || stripos($content, '<tr') !== false) {
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $content);
+        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $content, LIBXML_NONET);
         libxml_clear_errors();
         foreach ($dom->getElementsByTagName('tr') as $tr) {
             $r = [];
@@ -410,12 +428,20 @@ function xlsx_build_binary(array $headers, array $rows, string $sheetName = 'Exp
     return $zipData . $centralDir . $eocd;
 }
 
+function csv_safe_cell($value): string {
+    $str = (string)($value ?? '');
+    if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str) && !preg_match('/^-\d+(?:\.\d+)?$/', $str)) {
+        return "'" . $str;
+    }
+    return $str;
+}
+
 function csv_build_string(array $headers, array $rows): string {
     $fh = fopen('php://temp', 'r+');
     fwrite($fh, "\xEF\xBB\xBF");
-    fputcsv($fh, $headers, ';');
+    fputcsv($fh, array_map('csv_safe_cell', $headers), ';');
     foreach ($rows as $r) {
-        fputcsv($fh, array_map(fn($v) => (string)($v ?? ''), $r), ';');
+        fputcsv($fh, array_map('csv_safe_cell', $r), ';');
     }
     rewind($fh);
     $csv = stream_get_contents($fh);
@@ -446,6 +472,9 @@ function normalize_import_header(string $h): string {
 function spreadsheet_parse_upload(array $fileInfo): array {
     if (!isset($fileInfo['error']) || $fileInfo['error'] !== UPLOAD_ERR_OK) {
         throw new RuntimeException('Erreur lors de la réception du fichier importé.');
+    }
+    if ((int)($fileInfo['size'] ?? 0) > 10 * 1024 * 1024) {
+        throw new RuntimeException('Le fichier importé dépasse la limite autorisée de 10 Mo.');
     }
     $tmpPath = (string)$fileInfo['tmp_name'];
     $origName = (string)($fileInfo['name'] ?? 'import.csv');

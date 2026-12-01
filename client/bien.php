@@ -25,8 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
     $sujet   = trim((string)($_POST['subject'] ?? "Demande d'information"));
     $message = trim((string)($_POST['message'] ?? ''));
 
-    if ($phone === '' && $email === '') {
+    if (!csrf_is_valid()) {
+        $contactError = 'Votre session a expiré ou la requête est invalide. Veuillez actualiser la page et réessayer.';
+    } elseif ($phone === '' && $email === '') {
         $contactError = 'Veuillez renseigner un numéro de téléphone ou une adresse e-mail.';
+    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $contactError = 'Format d\'adresse e-mail invalide.';
     } else {
         $stmtIns = $conn->prepare("
             INSERT INTO `demandes` (`type`, `nom`, `email`, `telephone`, `sujet`, `message`, `bien_id`, `statut`, `is_read`)
@@ -288,6 +292,7 @@ if ($property) {
             <?php endif; ?>
 
             <form class="contact-form contact-form--compact" method="POST" action="<?= $b ?>/client/bien?id=<?= $id ?>" style="gap: 10px;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="send_contact">
               <input type="hidden" name="bien_id" value="<?= $id ?>">
               <input type="hidden" name="subject" value="Demande d'information — <?= e($titre) ?> (Réf: <?= e($property['reference']) ?>)">
@@ -341,7 +346,7 @@ if ($property) {
   <script>
     (function() {
       // Galerie interactive + Lightbox
-      var images = <?= json_encode($images ?? []) ?>;
+      var images = <?= safe_json_for_script($images ?? []) ?>;
       if (images.length > 0) {
         images.forEach(function(src) { var i = new Image(); i.src = src; });
         var root = document.querySelector('[data-gallery]');
@@ -444,8 +449,9 @@ if ($property) {
         };
 
         // On géocode uniquement commune + wilaya (jamais quartier/rue)
-        var commune = <?= json_encode(trim((string)($property['commune'] ?? ''))) ?>;
-        var wilaya  = <?= json_encode(trim((string)($property['wilaya']  ?? ''))) ?>;
+        var commune = <?= safe_json_for_script(trim((string)($property['commune'] ?? ''))) ?>;
+        var wilaya  = <?= safe_json_for_script(trim((string)($property['wilaya']  ?? ''))) ?>;
+        var fullLocation = <?= safe_json_for_script($full_location) ?>;
         var searchZone = [commune, wilaya, 'Algérie'].filter(Boolean).join(', ');
 
         // Fallback : chercher dans la table par wilaya (insensible à la casse)
@@ -473,7 +479,16 @@ if ($property) {
           fillColor: '#D4AF37',
           fillOpacity: 0.18
         }).addTo(map);
-        circle.bindPopup('<strong><?= e(addslashes($full_location)) ?></strong><br><em style="font-size:0.82rem;color:#888">Zone approximative — adresse communiquée sur demande</em>');
+        var popupNode = document.createElement('div');
+        var locTitle = document.createElement('strong');
+        locTitle.textContent = fullLocation;
+        var locNote = document.createElement('em');
+        locNote.style.cssText = 'font-size:0.82rem;color:#888';
+        locNote.textContent = 'Zone approximative — adresse communiquée sur demande';
+        popupNode.appendChild(locTitle);
+        popupNode.appendChild(document.createElement('br'));
+        popupNode.appendChild(locNote);
+        circle.bindPopup(popupNode);
 
         map.touchZoom.disable();
         map.doubleClickZoom.disable();

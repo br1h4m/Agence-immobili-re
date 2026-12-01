@@ -51,6 +51,7 @@ $selfUrl = $b . '/admin/demandes' . ($baseFilterQs ? '?' . $baseFilterQs : '');
 // -------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') || isset($_POST['ajax']);
+    csrf_verify_or_abort($isAjax);
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'update_status') {
@@ -74,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['success' => false]);
             exit;
         }
-        header('Location: ' . $_SERVER['REQUEST_URI']);
+        header('Location: ' . safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl));
         exit;
     }
 
@@ -138,34 +139,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'bulk_delete') {
-            if (!empty($demIds)) $conn->query("DELETE FROM `demandes` WHERE `id` IN (" . implode(',', $demIds) . ")");
-            if (!empty($ficIds)) $conn->query("DELETE FROM `fiches_client` WHERE `id` IN (" . implode(',', $ficIds) . ")");
+            if (!empty($demIds)) {
+                $phD = implode(',', array_fill(0, count($demIds), '?'));
+                $stD = $conn->prepare("DELETE FROM `demandes` WHERE `id` IN ($phD)");
+                $stD->bind_param(str_repeat('i', count($demIds)), ...$demIds);
+                $stD->execute();
+            }
+            if (!empty($ficIds)) {
+                $phF = implode(',', array_fill(0, count($ficIds), '?'));
+                $stF = $conn->prepare("DELETE FROM `fiches_client` WHERE `id` IN ($phF)");
+                $stF->bind_param(str_repeat('i', count($ficIds)), ...$ficIds);
+                $stF->execute();
+            }
             $c = count($demIds) + count($ficIds);
-            set_flash("$c Ã©lÃ©ment(s) supprimÃ©(s).");
+            set_flash("$c élément(s) supprimé(s).");
             header('Location: ' . $selfUrl);
             exit;
         }
 
         if ($action === 'bulk_mark_read') {
-            if (!empty($demIds)) $conn->query("UPDATE `demandes` SET `is_read` = 1 WHERE `id` IN (" . implode(',', $demIds) . ")");
-            if (!empty($ficIds)) $conn->query("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` IN (" . implode(',', $ficIds) . ")");
+            if (!empty($demIds)) {
+                $phD = implode(',', array_fill(0, count($demIds), '?'));
+                $stD = $conn->prepare("UPDATE `demandes` SET `is_read` = 1 WHERE `id` IN ($phD)");
+                $stD->bind_param(str_repeat('i', count($demIds)), ...$demIds);
+                $stD->execute();
+            }
+            if (!empty($ficIds)) {
+                $phF = implode(',', array_fill(0, count($ficIds), '?'));
+                $stF = $conn->prepare("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` IN ($phF)");
+                $stF->bind_param(str_repeat('i', count($ficIds)), ...$ficIds);
+                $stF->execute();
+            }
             $c = count($demIds) + count($ficIds);
-            set_flash("$c Ã©lÃ©ment(s) marquÃ©(s) comme lu(s).");
+            set_flash("$c élément(s) marqué(s) comme lu(s).");
             header('Location: ' . $selfUrl);
             exit;
         }
 
-        // Export sÃ©lection
-        $expHeaders = ['Source', 'ID / RÃ©f', 'Type', 'Client', 'Email', 'TÃ©lÃ©phone', 'Sujet', 'Message', 'Statut', 'Lu', 'Date'];
+        // Export sélection
+        $expHeaders = ['Source', 'ID / Réf', 'Type', 'Client', 'Email', 'Téléphone', 'Sujet', 'Message', 'Statut', 'Lu', 'Date'];
         $expRows = [];
         if (!empty($demIds)) {
-            $resD = $conn->query("SELECT * FROM `demandes` WHERE `id` IN (" . implode(',', $demIds) . ")");
+            $phD = implode(',', array_fill(0, count($demIds), '?'));
+            $stD = $conn->prepare("SELECT * FROM `demandes` WHERE `id` IN ($phD)");
+            $stD->bind_param(str_repeat('i', count($demIds)), ...$demIds);
+            $stD->execute();
+            $resD = $stD->get_result();
             while ($r = $resD->fetch_assoc()) {
                 $expRows[] = ['Demande', $r['id'], $r['type'], $r['nom'], $r['email'], $r['telephone'], $r['sujet'], $r['message'], $r['statut'], $r['is_read'] ? 'Oui' : 'Non', $r['date_creation']];
             }
         }
         if (!empty($ficIds)) {
-            $resF = $conn->query("SELECT * FROM `fiches_client` WHERE `id` IN (" . implode(',', $ficIds) . ")");
+            $phF = implode(',', array_fill(0, count($ficIds), '?'));
+            $stF = $conn->prepare("SELECT * FROM `fiches_client` WHERE `id` IN ($phF)");
+            $stF->bind_param(str_repeat('i', count($ficIds)), ...$ficIds);
+            $stF->execute();
+            $resF = $stF->get_result();
             while ($r = $resF->fetch_assoc()) {
                 $expRows[] = ['Fiche client', $r['reference'], 'Fiche client', trim($r['nom'] . ' ' . $r['prenom']), $r['email'], $r['telephone'], $r['transaction'] . ' - ' . $r['type_bien'], '', $r['statut'], $r['is_read'] ? 'Oui' : 'Non', $r['date_creation']];
             }
@@ -229,15 +258,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $drawerItem = null;
 if ($openId > 0) {
     if ($openType === 'fiche') {
-        $conn->query("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` = " . $openId);
-        $r = $conn->query("SELECT * FROM `fiches_client` WHERE `id` = " . $openId . " LIMIT 1")->fetch_assoc();
+        $stUp = $conn->prepare("UPDATE `fiches_client` SET `is_read` = 1 WHERE `id` = ?");
+        $stUp->bind_param("i", $openId);
+        $stUp->execute();
+
+        $stGet = $conn->prepare("SELECT * FROM `fiches_client` WHERE `id` = ? LIMIT 1");
+        $stGet->bind_param("i", $openId);
+        $stGet->execute();
+        $r = $stGet->get_result()->fetch_assoc();
         if ($r) {
             $drawerItem = $r;
             $drawerItem['_source'] = 'fiche';
         }
     } else {
-        $conn->query("UPDATE `demandes` SET `is_read` = 1 WHERE `id` = " . $openId);
-        $r = $conn->query("SELECT * FROM `demandes` WHERE `id` = " . $openId . " LIMIT 1")->fetch_assoc();
+        $stUp = $conn->prepare("UPDATE `demandes` SET `is_read` = 1 WHERE `id` = ?");
+        $stUp->bind_param("i", $openId);
+        $stUp->execute();
+
+        $stGet = $conn->prepare("SELECT * FROM `demandes` WHERE `id` = ? LIMIT 1");
+        $stGet->bind_param("i", $openId);
+        $stGet->execute();
+        $r = $stGet->get_result()->fetch_assoc();
         if ($r) {
             $drawerItem = $r;
             $drawerItem['_source'] = 'demande';
@@ -433,6 +474,7 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
         <?php else: ?>
           <div id="demandes-table-wrap">
             <form method="POST" action="<?= e($selfUrl) ?>" id="bulk-form">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -551,19 +593,22 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
             </form>
 
             <!-- Formulaires POST isolÃ©s -->
-            <form method="POST" action="<?= e($_SERVER['REQUEST_URI']) ?>" id="single-status-form" style="display:none;">
+            <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl)) ?>" id="single-status-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="update_status">
               <input type="hidden" name="source" id="st-src" value="">
               <input type="hidden" name="id" id="st-id" value="">
               <input type="hidden" name="statut" id="st-val" value="">
             </form>
             <form method="POST" action="<?= e($selfUrl) ?>" id="single-read-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="toggle_read">
               <input type="hidden" name="source" id="rd-src" value="">
               <input type="hidden" name="id" id="rd-id" value="">
               <input type="hidden" name="new_read" id="rd-val" value="">
             </form>
             <form method="POST" action="<?= e($selfUrl) ?>" id="single-delete-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="source" id="dl-src" value="">
               <input type="hidden" name="id" id="dl-id" value="">
@@ -619,7 +664,8 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
         <!-- Statut -->
         <div style="margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: var(--admin-surface-alt); border-radius: var(--radius-sm);">
           <span style="font-weight: 600; font-size: 0.86rem; color: var(--admin-text);">Statut actuel :</span>
-          <form method="POST" action="<?= e($_SERVER['REQUEST_URI']) ?>" style="margin:0;">
+          <form method="POST" action="<?= e(safe_admin_redirect($_SERVER['REQUEST_URI'] ?? '', $selfUrl)) ?>" style="margin:0;">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="update_status">
             <input type="hidden" name="source" value="<?= e($dSrc) ?>">
             <input type="hidden" name="id" value="<?= (int)$drawerItem['id'] ?>">
@@ -745,8 +791,11 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
   ?>
 
   <script>
+    var CSRF_TOKEN = <?= safe_json_for_script(csrf_token()) ?>;
+
     function submitDemandeStatus(src, id, val, selectEl) {
       var formData = new FormData();
+      formData.append('_csrf', CSRF_TOKEN);
       formData.append('action', 'update_status');
       formData.append('source', src);
       formData.append('id', id);
@@ -756,12 +805,12 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
       fetch(window.location.href, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF_TOKEN }
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {
         if (data && data.success) {
-          if (window.showAdminToast) window.showAdminToast('Statut mis Ã  jour : ' + val);
+          if (window.showAdminToast) window.showAdminToast('Statut mis à jour : ' + val);
           if (data.counts) {
             window.updateSidebarBadge('demandes', (data.counts.demandes || 0) + (data.counts.fiches || 0));
             window.updateSidebarBadge('fiches-client', data.counts.fiches);
@@ -778,6 +827,7 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
 
     function submitToggleRead(src, id, newRead, btn) {
       var formData = new FormData();
+      formData.append('_csrf', CSRF_TOKEN);
       formData.append('action', 'toggle_read');
       formData.append('source', src);
       formData.append('id', id);
@@ -787,7 +837,7 @@ $openLinkPrefix = $b . '/admin/demandes?' . ($baseFilterQs ? $baseFilterQs . '&'
       fetch(window.location.href, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF_TOKEN }
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {

@@ -1,7 +1,16 @@
+Options -Indexes
 DirectoryIndex index.php index.html
 
 RewriteEngine On
 RewriteBase /
+
+# 0. Sécurité : bloquer l'accès direct aux dossiers/fichiers sensibles et exécutables dans uploads/
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^config(/|$) - [F,L,NC]
+RewriteRule \.(?:zip|tar|gz|rar|7z|sql|bak|log|ini|sh|phar)$ - [F,L,NC]
+RewriteRule ^uploads/(?:documents|signatures)(/|$) - [F,L,NC]
+RewriteRule ^uploads/.*\.(?:php\d*|phtml|phar|cgi|pl|py|sh|svg|html?)$ - [F,L,NC]
 
 # 1. Rediriger la racine (et /index.php) vers /client/
 RewriteRule ^$ client/ [L,R=302]
@@ -34,5 +43,9 @@ RewriteRule ^(.+?)/?$ $1.html [L,QSA]
 ErrorDocument 404 /404.php
 
 <IfModule mod_headers.c>
-  Header set X-Content-Type-Options "nosniff"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'self'; base-uri 'self'; form-action 'self';"
 </IfModule>

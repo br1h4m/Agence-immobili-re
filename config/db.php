@@ -1,8 +1,19 @@
 <?php
 /**
- * config/db.php - Connexion MySQLi à la base de données immolode + fonctions utilitaires de base
+ * config/db.php - Connexion MySQLi à la base de données immolode + sécurité, sessions, CSRF et utilitaires
  */
 declare(strict_types=1);
+
+// -----------------------------------------------------------------------
+// Masquer les erreurs techniques en production (InfinityFree) tout en loguant
+// -----------------------------------------------------------------------
+$httpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+$hostOnly = explode(':', $httpHost)[0];
+$isLocalEnv = (PHP_SAPI === 'cli') || in_array($hostOnly, ['localhost', '127.0.0.1', '::1'], true);
+if (!$isLocalEnv) {
+    @ini_set('display_errors', '0');
+    @ini_set('log_errors', '1');
+}
 
 // -----------------------------------------------------------------------
 // BASE_URL : site hébergé à la racine du domaine (InfinityFree & htdocs local)
@@ -15,8 +26,18 @@ if (!defined('ROOT_PATH')) {
     define('ROOT_PATH', dirname(__DIR__));
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli') {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+        || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    session_start([
+        'cookie_httponly' => true,
+        'cookie_secure'   => $isHttps,
+        'use_strict_mode' => true,
+        'cookie_samesite' => 'Lax',
+    ]);
+} elseif (session_status() === PHP_SESSION_NONE && PHP_SAPI === 'cli') {
+    @session_start();
 }
 
 // -----------------------------------------------------------------------
@@ -39,29 +60,129 @@ try {
     $conn->set_charset('utf8mb4');
 } catch (mysqli_sql_exception $e) {
     // En local uniquement : créer automatiquement la BDD si elle n'existe pas encore (code 1049)
-    if ($e->getCode() === 1049) {
+    if ($e->getCode() === 1049 && $isLocalEnv && preg_match('/^[a-zA-Z0-9_]+$/', (string)$db_name)) {
         try {
             $conn = new mysqli($db_host, $db_user, $db_pass, '', (int)$db_port);
             $conn->query("CREATE DATABASE IF NOT EXISTS `{$db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             $conn->select_db($db_name);
             $conn->set_charset('utf8mb4');
         } catch (mysqli_sql_exception $e2) {
+            error_log('MySQL init error: ' . $e2->getMessage());
+            http_response_code(503);
             die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
                     <h3>Erreur de connexion à la base de données MySQL</h3>
-                    <p><strong>Détail :</strong> " . htmlspecialchars($e2->getMessage()) . "</p>
+                    <p><strong>Détail :</strong> " . htmlspecialchars($e2->getMessage(), ENT_QUOTES, 'UTF-8') . "</p>
                  </div>");
         }
     } else {
+        error_log('MySQL connection error: ' . $e->getMessage());
+        http_response_code(503);
+        if ($isLocalEnv) {
+            die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
+                    <h3>Erreur de connexion à la base de données MySQL</h3>
+                    <p>Vérifiez la configuration dans <code>config/db.php</code> (ou <code>config/local.php</code>).</p>
+                    <p><strong>Détail :</strong> " . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . "</p>
+                 </div>");
+        }
         die("<div style='font-family:sans-serif;padding:20px;background:#FFF0F0;border:1px solid #FFC0C0;color:#900;border-radius:8px;'>
-                <h3>Erreur de connexion à la base de données MySQL</h3>
-                <p>Vérifiez la configuration dans <code>config/db.php</code> (ou <code>config/local.php</code>).</p>
-                <p><strong>Détail :</strong> " . htmlspecialchars($e->getMessage()) . "</p>
+                <h3>Service temporairement indisponible</h3>
+                <p>Impossible d'établir la connexion avec la base de données pour le moment.</p>
              </div>");
     }
 }
 
 function e($str): string {
     return htmlspecialchars((string)($str ?? ''), ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Génère ou retourne le jeton CSRF de la session courante.
+ */
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Champ caché HTML prêt à être inséré dans un formulaire POST.
+ */
+function csrf_field(): string {
+    return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
+}
+
+/**
+ * Vérifie si le jeton CSRF transmis en POST ou via en-tête X-CSRF-Token est valide.
+ */
+function csrf_is_valid(): bool {
+    $expected = (string)($_SESSION['csrf_token'] ?? '');
+    $provided = (string)($_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if ($expected === '' || $provided === '') {
+        return false;
+    }
+    return hash_equals($expected, $provided);
+}
+
+/**
+ * Interrompt la requête HTTP 403 si le jeton CSRF est invalide.
+ */
+function csrf_verify_or_abort(bool $isJson = false): void {
+    if (!csrf_is_valid()) {
+        http_response_code(403);
+        if ($isJson) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'error' => 'Jeton de sécurité CSRF invalide ou expiré. Rechargez la page.']);
+            exit;
+        }
+        die("<div style='font-family:sans-serif;max-width:520px;margin:60px auto;padding:24px;background:#FFF5F5;border:1px solid #FECACA;color:#991B1B;border-radius:8px;'>
+                <h3 style='margin-top:0'>Requête refusée (sécurité CSRF)</h3>
+                <p>Votre session a expiré ou la requête est invalide. Veuillez revenir en arrière, actualiser la page et réessayer.</p>
+             </div>");
+    }
+}
+
+/**
+ * Valide qu'une chaîne est soit une URL http(s) sûre, soit (si autorisé) un chemin local /uploads/... sûr.
+ */
+function is_safe_url_or_upload(?string $url, bool $allowRelativeUpload = true): bool {
+    $url = trim((string)$url);
+    if ($url === '') {
+        return true;
+    }
+    if (preg_match('/[\x00-\x1F\x7F\\\\]/', $url) || str_contains($url, '..')) {
+        return false;
+    }
+    if (preg_match('#^https?://#i', $url)) {
+        return filter_var($url, FILTER_VALIDATE_URL) !== false;
+    }
+    if ($allowRelativeUpload) {
+        $clean = ltrim($url, '/');
+        $clean = preg_replace('#^immolode-php/#i', '', $clean) ?? $clean;
+        return (bool)preg_match('#^(?:uploads/)?(?:properties|avatars|cms|documents|signatures)/[a-zA-Z0-9_.\-/]+$#', $clean);
+    }
+    return false;
+}
+
+/**
+ * Retourne un lien externe sûr (http:// ou https://) ou une valeur de repli (bloque javascript:/data:).
+ */
+function safe_external_href(?string $url, string $fallback = '#'): string {
+    $url = trim((string)$url);
+    if ($url !== '' && preg_match('#^https?://#i', $url) && filter_var($url, FILTER_VALIDATE_URL) !== false) {
+        return $url;
+    }
+    return $fallback;
+}
+
+/**
+ * Encode une valeur PHP en JSON sûr pour injection dans une balise <script> (bloque </script>).
+ */
+function safe_json_for_script($value): string {
+    return json_encode(
+        $value,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+    ) ?: 'null';
 }
 
 function format_price($price, ?string $period = null): string {
@@ -99,20 +220,32 @@ function format_datetime(?string $dateStr): string {
 
 /**
  * Résout une URL d'image/document stockée en BDD vers une URL racine propre utilisable dans <img src>.
- * Fonctionne à la racine (InfinityFree et htdocs local) et nettoie d'éventuels anciens préfixes.
+ * Les fichiers confidentiels (documents, signatures) passent par le proxy authentifié /admin/media.
  */
 function asset_url(?string $path): string {
     $path = trim((string)$path);
     if ($path === '') return '';
 
-    // URL externe ou data URI -> intacte
-    if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
+    // URL externe http(s) ou image raster base64 sûre uniquement (bloque javascript: et svg+xml)
+    if (preg_match('#^https?://#i', $path)) {
+        return $path;
+    }
+    if (preg_match('#^data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$#', $path)) {
         return $path;
     }
 
-    // Normaliser séparateurs Windows et retirer ../ éventuels ou ancien préfixe /immolode-php/
+    // Normaliser séparateurs Windows et bloquer tout autre schéma URI (javascript:, data:image/svg+xml, etc.)
     $path = str_replace('\\', '/', $path);
-    $path = preg_replace('#^(\.\./)+#', '', $path) ?? $path;
+    if (preg_match('/[\x00-\x1F\x7F]/', $path) || preg_match('#^[a-zA-Z][a-zA-Z0-9+.\-]*:#', $path)) {
+        return '';
+    }
+
+    // Tolérer uniquement un éventuel préfixe ../ hérité devant uploads/ ou assets/, bloquer tout autre ..
+    $path = preg_replace('#^(?:\.\./)+(?=(?:uploads|assets)/)#i', '', $path) ?? $path;
+    if (str_contains($path, '..')) {
+        return '';
+    }
+
     $path = preg_replace('#^/?immolode-php/#i', '/', $path) ?? $path;
     $path = preg_replace('#^/?uploads/uploads/#i', 'uploads/', $path) ?? $path;
 
@@ -128,6 +261,12 @@ function asset_url(?string $path): string {
     // Si c'est un sous-dossier connu de uploads sans le préfixe "uploads/"
     if (preg_match('#^(properties|avatars|cms|documents|signatures)/#', $clean)) {
         $clean = 'uploads/' . $clean;
+    }
+
+    // Les pièces d'identité et signatures sont protégées derrière /admin/media
+    if (preg_match('#^uploads/(documents|signatures)/#', $clean)) {
+        $encodedParts = implode('/', array_map('rawurlencode', explode('/', $clean)));
+        return $base . '/admin/media?file=' . $encodedParts;
     }
 
     return $base . '/' . $clean;

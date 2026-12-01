@@ -36,6 +36,7 @@ $importActionUrl = $importActionUrl ?? preg_replace('/\.php$/i', '', (string)($_
     </div>
 
     <form method="POST" action="<?= e($importActionUrl) ?>" enctype="multipart/form-data">
+      <?= csrf_field() ?>
       <input type="hidden" name="action" value="import_file">
 
       <div style="border: 2px dashed var(--admin-border); border-radius: var(--radius-md); padding: 24px; text-align: center; margin-bottom: 20px; background: var(--admin-surface-alt); cursor: pointer;" id="import-dropzone">

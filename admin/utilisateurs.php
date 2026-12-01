@@ -7,7 +7,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/admin_helpers.php';
 require_once __DIR__ . '/../config/xlsx.php';
 
-$currentUser = require_admin($conn);
+$currentUser = require_super_admin($conn);
 $activePage = 'utilisateurs';
 $pageHeading = 'Utilisateurs & Équipe';
 $breadcrumbs = [['label' => 'Utilisateurs']];
@@ -46,6 +46,7 @@ $drawerError = '';
 // 2. Traitements POST
 // -------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify_or_abort(false);
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'save_user') {
@@ -55,6 +56,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email  = strtolower(trim((string)($_POST['email'] ?? '')));
         $tel    = trim((string)($_POST['telephone'] ?? ''));
         $role   = trim((string)($_POST['role'] ?? 'Agent commercial'));
+        if (!in_array($role, ['Administrateur', 'Agent commercial', 'Gestionnaire'], true)) {
+            $role = 'Agent commercial';
+        }
         $actif  = isset($_POST['actif']) ? 1 : 0;
         $pwd    = (string)($_POST['password'] ?? '');
         $avatar = trim((string)($_POST['avatar_url'] ?? ''));
@@ -65,7 +69,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        if (isset($_FILES['avatar_file']) && $_FILES['avatar_file']['error'] !== UPLOAD_ERR_NO_FILE) {
+        if ($avatar !== '' && !is_safe_url_or_upload($avatar, true)) {
+            $drawerError = "L'URL de photo de profil n'est pas autorisée.";
+        }
+
+        if ($drawerError === '' && isset($_FILES['avatar_file']) && $_FILES['avatar_file']['error'] !== UPLOAD_ERR_NO_FILE) {
             try {
                 $avatar = handle_file_upload($_FILES['avatar_file'], 'avatars');
             } catch (Throwable $ex) {
@@ -76,6 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($drawerError === '') {
             if ($err = validate_algerian_user_fields($nom, $email, $tel)) {
                 $drawerError = $err;
+            } elseif ($uid === 0 && mb_strlen($pwd) < 8) {
+                $drawerError = 'Un mot de passe d\'au moins 8 caractères est requis pour créer un utilisateur.';
+            } elseif ($uid > 0 && $pwd !== '' && mb_strlen($pwd) < 8) {
+                $drawerError = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
             }
         }
 
@@ -101,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($chk->get_result()->num_rows > 0) {
                     $drawerError = 'Un compte existe déjà avec cette adresse e-mail.';
                 } else {
-                    $hash = password_hash($pwd !== '' ? $pwd : 'admin123', PASSWORD_BCRYPT);
+                    $hash = password_hash($pwd, PASSWORD_BCRYPT);
                     $stmtIn = $conn->prepare("INSERT INTO `utilisateurs` (`nom`, `email`, `mot_de_passe`, `role`, `poste`, `telephone`, `avatar`, `actif`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
                     $stmtIn->bind_param("sssssssi", $nom, $email, $hash, $role, $poste, $tel, $avatarVal, $actif);
                     $stmtIn->execute();
@@ -134,7 +146,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'bulk_delete') {
             $safeIds = array_values(array_filter($ids, fn($v) => $v !== 1 && $v !== $currentUserId));
             if (!empty($safeIds)) {
-                $conn->query("DELETE FROM `utilisateurs` WHERE `id` IN (" . implode(',', $safeIds) . ")");
+                $placeholders = implode(',', array_fill(0, count($safeIds), '?'));
+                $stmtBulkDel = $conn->prepare("DELETE FROM `utilisateurs` WHERE `id` IN ($placeholders)");
+                $stmtBulkDel->bind_param(str_repeat('i', count($safeIds)), ...$safeIds);
+                $stmtBulkDel->execute();
                 set_flash(count($safeIds) . ' membre(s) supprimé(s).');
             } else {
                 set_flash('Aucun membre supprimable sélectionné.', 'error');
@@ -143,7 +158,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if (!empty($ids)) {
-            $resEx = $conn->query("SELECT `id`, `nom`, `poste`, `email`, `telephone`, `role`, `actif` FROM `utilisateurs` WHERE `id` IN (" . implode(',', $ids) . ") ORDER BY `id` ASC");
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmtEx = $conn->prepare("SELECT `id`, `nom`, `poste`, `email`, `telephone`, `role`, `actif` FROM `utilisateurs` WHERE `id` IN ($placeholders) ORDER BY `id` ASC");
+            $stmtEx->bind_param(str_repeat('i', count($ids)), ...$ids);
+            $stmtEx->execute();
+            $resEx = $stmtEx->get_result();
             $expHeaders = ['ID', 'Nom', 'Poste', 'Email', 'Téléphone', 'Rôle', 'Actif'];
             $expRows = [];
             while ($r = $resEx->fetch_assoc()) {
@@ -185,7 +204,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : ($roleRaw === 'gestionnaire' ? 'Gestionnaire' : 'Agent commercial');
                 $poste = ($d['poste'] ?? '') ?: 'Conseiller';
                 $tel = $d['telephone'] ?? $d['phone'] ?? '';
-                $pwd = ($d['mot_de_passe'] ?? $d['password'] ?? '') ?: 'agent123';
+                $pwd = (string)($d['mot_de_passe'] ?? $d['password'] ?? '');
+                if ($pwd === '') {
+                    $pwd = bin2hex(random_bytes(8));
+                } elseif (mb_strlen($pwd) < 8) {
+                    $errCount++;
+                    continue;
+                }
 
                 if ($nom === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) { $errCount++; continue; }
                 $stmtCheck->bind_param("s", $email);
@@ -304,6 +329,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
         <?php else: ?>
           <div id="users-table-wrap">
             <form method="POST" action="<?= $b ?>/admin/utilisateurs" id="bulk-form">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" id="bulk-action-input" value="">
 
               <div class="bulk-actions-bar" id="bulk-bar">
@@ -413,6 +439,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
             </form>
 
             <form method="POST" action="<?= $b ?>/admin/utilisateurs" id="single-delete-form" style="display:none;">
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="delete_one">
               <input type="hidden" name="id" id="dl-id" value="">
             </form>
@@ -447,6 +474,7 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
       </div>
 
       <form method="POST" action="<?= $b ?>/admin/utilisateurs?drawer=<?= $isNew ? 'new' : 'edit&id=' . (int)$editId ?>" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_user">
         <input type="hidden" name="id" value="<?= $isNew ? 0 : (int)$drawerUser['id'] ?>">
 
@@ -507,8 +535,8 @@ $showDrawer = ($drawerMode === 'new' || ($drawerMode === 'edit' && $drawerUser !
           </div>
 
           <div class="form-group" style="margin-bottom: 16px;">
-            <label class="form-label" for="user-pwd">Mot de passe <?= $isNew ? '<span style="font-weight:400;color:var(--admin-text-subtle);">(par défaut : admin123)</span>' : '<span style="font-weight:400;color:var(--admin-text-subtle);">(laisser vide pour conserver)</span>' ?></label>
-            <input type="password" class="form-input" name="password" id="user-pwd" placeholder="••••••••">
+            <label class="form-label" for="user-pwd">Mot de passe <?= $isNew ? '<span class="required">*</span> <span style="font-weight:400;color:var(--admin-text-subtle);">(8 caractères min.)</span>' : '<span style="font-weight:400;color:var(--admin-text-subtle);">(laisser vide pour conserver)</span>' ?></label>
+            <input type="password" class="form-input" name="password" id="user-pwd" <?= $isNew ? 'required' : '' ?> minlength="8" placeholder="••••••••">
           </div>
 
           <div class="form-group">

@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/admin_helpers.php';
 
-$currentUser = require_admin($conn);
+$currentUser = require_super_admin($conn);
 $activePage = 'parametres';
 $pageHeading = 'Paramètres généraux & Contenu du site';
 $breadcrumbs = [['label' => 'Paramètres']];
@@ -14,40 +14,51 @@ $b = BASE_URL;
 
 // Traitement PHP POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_settings') {
+    csrf_verify_or_abort(false);
 
-    // --- Gestion des uploads d'images CMS ---
-    $uploadDir = __DIR__ . '/../uploads/cms/';
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0755, true);
-    }
+    $existingSettings = load_site_settings($conn);
+    $cmsUploadDirReal = realpath(__DIR__ . '/../uploads/cms');
+
+    // --- Gestion sécurisée des uploads d'images CMS ---
     $cmsUploads = [
         'cms_hero_file'     => 'cms_hero_image',
         'cms_about_file'    => 'cms_about_image',
         'cms_services_file' => 'cms_services_image',
     ];
-    $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     foreach ($cmsUploads as $fileKey => $postKey) {
-        if (!empty($_FILES[$fileKey]['tmp_name']) && $_FILES[$fileKey]['error'] === UPLOAD_ERR_OK) {
-            $tmpPath  = $_FILES[$fileKey]['tmp_name'];
-            $origName = $_FILES[$fileKey]['name'];
-            $ext      = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-            $mime     = mime_content_type($tmpPath);
-            if (in_array($ext, $allowedExts, true) && in_array($mime, $allowedMimes, true)) {
-                // Supprimer l'ancienne image locale si elle existe
-                $oldVal = trim((string)($_POST[$postKey] ?? ''));
-                if ($oldVal && !str_starts_with($oldVal, 'http') && file_exists(__DIR__ . '/../' . $oldVal)) {
-                    @unlink(__DIR__ . '/../' . $oldVal);
+        if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $newPath = handle_file_upload($_FILES[$fileKey], 'cms');
+                // Supprimer uniquement l'ancienne image stockée en BDD si elle réside bien dans uploads/cms/
+                $oldDbVal = trim((string)($existingSettings[$postKey] ?? ''));
+                $oldClean = ltrim(str_replace('\\', '/', $oldDbVal), '/');
+                if ($cmsUploadDirReal && preg_match('#^uploads/cms/([a-zA-Z0-9._-]+)$#', $oldClean, $mOld)) {
+                    $oldReal = realpath($cmsUploadDirReal . DIRECTORY_SEPARATOR . $mOld[1]);
+                    if ($oldReal && is_file($oldReal) && str_starts_with($oldReal, $cmsUploadDirReal . DIRECTORY_SEPARATOR)) {
+                        unlink($oldReal);
+                    }
                 }
-                $slug     = str_replace(['cms_hero_image','cms_about_image','cms_services_image'], ['hero','about','services'], $postKey);
-                $filename = $slug . '_' . uniqid() . '.' . $ext;
-                if (move_uploaded_file($tmpPath, $uploadDir . $filename)) {
-                    $_POST[$postKey] = 'uploads/cms/' . $filename;
-                }
+                $_POST[$postKey] = ltrim($newPath, '/');
+            } catch (Throwable $ex) {
+                set_flash('Upload image impossible : ' . $ex->getMessage(), 'error');
+                header('Location: ' . $b . '/admin/parametres?tab=' . urlencode(trim((string)($_POST['active_tab'] ?? 'identity'))));
+                exit;
             }
         }
     }
     // --- Fin gestion uploads ---
+
+    $fbUrl  = trim((string)($_POST['facebook'] ?? ''));
+    $igUrl  = trim((string)($_POST['instagram'] ?? ''));
+    $imgHero = trim((string)($_POST['cms_hero_image'] ?? ''));
+    $imgAbout = trim((string)($_POST['cms_about_image'] ?? ''));
+    $imgServ = trim((string)($_POST['cms_services_image'] ?? ''));
+
+    if (!is_safe_url_or_upload($fbUrl, false))  $fbUrl  = (string)($existingSettings['facebook'] ?? '');
+    if (!is_safe_url_or_upload($igUrl, false))  $igUrl  = (string)($existingSettings['instagram'] ?? '');
+    if (!is_safe_url_or_upload($imgHero, true)) $imgHero = (string)($existingSettings['cms_hero_image'] ?? '');
+    if (!is_safe_url_or_upload($imgAbout, true)) $imgAbout = (string)($existingSettings['cms_about_image'] ?? '');
+    if (!is_safe_url_or_upload($imgServ, true)) $imgServ = (string)($existingSettings['cms_services_image'] ?? '');
 
     $pairs = [
         'agency_name'        => trim((string)($_POST['agencyName'] ?? 'Imolode')),
@@ -63,15 +74,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         'agence_horaires'    => trim((string)($_POST['hours'] ?? '')),
         'address'            => trim((string)($_POST['address'] ?? '')),
         'agence_adresse'     => trim((string)($_POST['address'] ?? '')),
-        'facebook'           => trim((string)($_POST['facebook'] ?? '')),
-        'instagram'          => trim((string)($_POST['instagram'] ?? '')),
+        'facebook'           => $fbUrl,
+        'instagram'          => $igUrl,
 
         'cms_hero_title'     => trim((string)($_POST['cms_hero_title'] ?? '')),
         'hero_title'         => trim((string)($_POST['cms_hero_title'] ?? '')),
         'cms_hero_subtitle'  => trim((string)($_POST['cms_hero_subtitle'] ?? '')),
         'hero_subtitle'      => trim((string)($_POST['cms_hero_subtitle'] ?? '')),
-        'cms_hero_image'     => trim((string)($_POST['cms_hero_image'] ?? '')),
-        'hero_image'         => trim((string)($_POST['cms_hero_image'] ?? '')),
+        'cms_hero_image'     => $imgHero,
+        'hero_image'         => $imgHero,
 
         'cms_about_title'    => trim((string)($_POST['cms_about_title'] ?? '')),
         'about_title'        => trim((string)($_POST['cms_about_title'] ?? '')),
@@ -79,11 +90,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         'about_text'         => trim((string)($_POST['cms_about_text'] ?? '')),
         'cms_about_mission'  => trim((string)($_POST['cms_about_mission'] ?? '')),
         'cms_about_vision'   => trim((string)($_POST['cms_about_vision'] ?? '')),
-        'cms_about_image'    => trim((string)($_POST['cms_about_image'] ?? '')),
-        'about_image'        => trim((string)($_POST['cms_about_image'] ?? '')),
+        'cms_about_image'    => $imgAbout,
+        'about_image'        => $imgAbout,
 
         'cms_services_intro' => trim((string)($_POST['cms_services_intro'] ?? '')),
-        'cms_services_image' => trim((string)($_POST['cms_services_image'] ?? '')),
+        'cms_services_image' => $imgServ,
     ];
 
     $stmt = $conn->prepare("INSERT INTO `parametres` (`cle`, `valeur`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `valeur` = VALUES(`valeur`)");
@@ -93,6 +104,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     }
 
     $tab = trim((string)($_POST['active_tab'] ?? 'identity'));
+    if (!in_array($tab, ['identity', 'home', 'about', 'services'], true)) {
+        $tab = 'identity';
+    }
     set_flash('Paramètres et contenus mis à jour avec succès !');
     header('Location: ' . $b . '/admin/parametres?tab=' . urlencode($tab));
     exit;
@@ -149,6 +163,7 @@ $vServicesImage = $s['cms_services_image'] ?? 'https://images.unsplash.com/photo
 
       <main class="admin-content">
         <form method="POST" action="<?= $b ?>/admin/parametres" enctype="multipart/form-data" style="max-width: 1040px;">
+          <?= csrf_field() ?>
           <input type="hidden" name="action" value="save_settings">
           <input type="hidden" name="active_tab" id="active-tab-input" value="<?= e($activeTab) ?>">
 
