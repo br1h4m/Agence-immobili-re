@@ -127,11 +127,12 @@ function clear_failed_logins(mysqli $conn): void {
     }
 }
 
-$safeRedirectValue = safe_admin_redirect($_GET['redirect'] ?? ($_POST['redirect'] ?? ''), '');
+$rawRedirect = $_GET['redirect'] ?? ($_POST['redirect'] ?? '');
+$safeRedirectValue = is_string($rawRedirect) ? safe_admin_redirect($rawRedirect, '') : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim((string)($_POST['email'] ?? ''));
-    $password = (string)($_POST['password'] ?? '');
+    $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
     $emailVal = $email;
 
     $remainingLock = check_login_lockout($conn);
@@ -141,8 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($remainingLock > 0) {
         $mins = (int)ceil($remainingLock / 60);
         $loginError = "Trop de tentatives échouées. Veuillez patienter {$mins} minute(s) avant de réessayer.";
-    } elseif ($email === '' || $password === '') {
-        $loginError = 'Veuillez renseigner tous les champs.';
+    } elseif ($email === '' || $password === '' || strlen($email) > 190 || strlen($password) > 256) {
+        $loginError = 'Identifiants invalides ou incomplets.';
     } else {
         $cleanEmail = strtolower($email);
         $stmt = $conn->prepare("SELECT * FROM `utilisateurs` WHERE LOWER(`email`) = ? AND `actif` = 1 LIMIT 1");

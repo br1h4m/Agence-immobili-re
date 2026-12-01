@@ -7,10 +7,10 @@ RewriteBase /
 # 0. Sécurité : bloquer l'accès direct aux dossiers/fichiers sensibles et exécutables dans uploads/
 RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule (^|/)\. - [F,L]
-RewriteRule ^config(/|$) - [F,L,NC]
+RewriteRule ^(?:config|admin/includes|client/includes)(/|$) - [F,L,NC]
 RewriteRule \.(?:zip|tar|gz|rar|7z|sql|bak|log|ini|sh|phar)$ - [F,L,NC]
 RewriteRule ^uploads/(?:documents|signatures)(/|$) - [F,L,NC]
-RewriteRule ^uploads/.*\.(?:php\d*|phtml|phar|cgi|pl|py|sh|svg|html?)$ - [F,L,NC]
+RewriteRule ^uploads/.*\.(?:php\d*|phtml|phar|cgi|pl|py|sh|svg|html?)(?:\.|$) - [F,L,NC]
 
 # 1. Rediriger la racine (et /index.php) vers /client/
 RewriteRule ^$ client/ [L,R=302]

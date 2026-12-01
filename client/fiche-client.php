@@ -67,13 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         $errors['csrf'] = 'Votre session a expiré ou la requête est invalide. Veuillez actualiser la page et réessayer.';
     }
 
-    $nom         = trim((string)($_POST['nom'] ?? ''));
-    $prenom      = trim((string)($_POST['prenom'] ?? ''));
-    $telephone   = trim((string)($_POST['telephone'] ?? ''));
-    $email       = trim((string)($_POST['email'] ?? ''));
-    $transaction = trim((string)($_POST['type_transaction'] ?? ''));
-    $typeBien    = trim((string)($_POST['type_bien'] ?? ''));
-    $sigData     = trim((string)($_POST['signature_data'] ?? ''));
+    $nom         = is_string($_POST['nom'] ?? null) ? trim($_POST['nom']) : '';
+    $prenom      = is_string($_POST['prenom'] ?? null) ? trim($_POST['prenom']) : '';
+    $telephone   = is_string($_POST['telephone'] ?? null) ? trim($_POST['telephone']) : '';
+    $email       = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $transaction = is_string($_POST['type_transaction'] ?? null) ? trim($_POST['type_transaction']) : '';
+    $typeBien    = is_string($_POST['type_bien'] ?? null) ? trim($_POST['type_bien']) : '';
+    $sigData     = is_string($_POST['signature_data'] ?? null) ? trim($_POST['signature_data']) : '';
 
     if ($nom === '') {
         $errors['nom'] = 'Veuillez renseigner votre nom.';
@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     }
 
     $pieceUrl = null;
-    if (!isset($_FILES['piece_identite']) || $_FILES['piece_identite']['error'] === UPLOAD_ERR_NO_FILE) {
+    if (!isset($_FILES['piece_identite']) || !is_int($_FILES['piece_identite']['error'] ?? null) || $_FILES['piece_identite']['error'] === UPLOAD_ERR_NO_FILE) {
         $errors['file'] = "Veuillez joindre une copie de votre pièce d'identité (image ou PDF).";
     }
 

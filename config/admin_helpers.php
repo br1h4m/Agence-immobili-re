@@ -180,7 +180,14 @@ function handle_file_upload(array $fileInfo, string $subfolder = 'properties'): 
     $allowedFolders = ['properties', 'avatars', 'cms', 'documents', 'signatures'];
     $safeFolder = in_array($subfolder, $allowedFolders, true) ? $subfolder : 'properties';
 
-    if (!isset($fileInfo['error']) || $fileInfo['error'] === UPLOAD_ERR_NO_FILE) {
+    if (!isset($fileInfo['error'], $fileInfo['tmp_name'], $fileInfo['name'], $fileInfo['size'])
+        || !is_int($fileInfo['error'])
+        || !is_string($fileInfo['tmp_name'])
+        || !is_string($fileInfo['name'])
+    ) {
+        throw new RuntimeException('Format de téléversement invalide.');
+    }
+    if ($fileInfo['error'] === UPLOAD_ERR_NO_FILE) {
         throw new RuntimeException('Aucun fichier sélectionné.');
     }
     if ($fileInfo['error'] !== UPLOAD_ERR_OK) {
@@ -246,7 +253,7 @@ function handle_file_upload(array $fileInfo, string $subfolder = 'properties'): 
 }
 
 function save_base64_file(string $base64Data, string $subfolder = 'signatures', string $prefix = 'sig'): ?string {
-    if ($base64Data === '') return null;
+    if ($base64Data === '' || strlen($base64Data) > 3 * 1024 * 1024) return null;
 
     if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+\/=\s]+)$/i', $base64Data, $m)) {
         return null;
@@ -341,8 +348,8 @@ function handle_own_profile_post(mysqli $conn, array $currentUser): void {
         exit;
     }
 
-    if ($password !== '' && mb_strlen($password) < 8) {
-        set_flash('Le nouveau mot de passe doit contenir au moins 8 caractères.', 'error');
+    if ($password !== '' && (mb_strlen($password) < 8 || strlen($password) > 256)) {
+        set_flash('Le nouveau mot de passe doit contenir entre 8 et 256 caractères.', 'error');
         header('Location: ' . $returnUrl);
         exit;
     }

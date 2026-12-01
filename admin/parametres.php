@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         'cms_services_file' => 'cms_services_image',
     ];
     foreach ($cmsUploads as $fileKey => $postKey) {
-        if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_NO_FILE) {
+        if (isset($_FILES[$fileKey]['error']) && is_int($_FILES[$fileKey]['error']) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_NO_FILE) {
             try {
                 $newPath = handle_file_upload($_FILES[$fileKey], 'cms');
                 // Supprimer uniquement l'ancienne image stockée en BDD si elle réside bien dans uploads/cms/

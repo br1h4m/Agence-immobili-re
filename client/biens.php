@@ -10,19 +10,19 @@ require_once __DIR__ . '/includes/card.php';
 $activePage = 'biens';
 $b = BASE_URL;
 
-// 1. Récupération des filtres GET
-$q           = trim($_GET['q'] ?? '');
-$transaction = trim($_GET['transaction'] ?? '');
-$type        = trim($_GET['type'] ?? '');
-$wilaya      = trim($_GET['wilaya'] ?? '');
-$city        = trim($_GET['city'] ?? '');
-$minPrice    = isset($_GET['minPrice']) && $_GET['minPrice'] !== '' ? (float)$_GET['minPrice'] : null;
-$maxPrice    = isset($_GET['maxPrice']) && $_GET['maxPrice'] !== '' ? (float)$_GET['maxPrice'] : null;
-$minSurface  = isset($_GET['minSurface']) && $_GET['minSurface'] !== '' ? (float)$_GET['minSurface'] : null;
-$maxSurface  = isset($_GET['maxSurface']) && $_GET['maxSurface'] !== '' ? (float)$_GET['maxSurface'] : null;
-$bedrooms    = isset($_GET['bedrooms']) && $_GET['bedrooms'] !== '' ? (int)$_GET['bedrooms'] : null;
-$bathrooms   = isset($_GET['bathrooms']) && $_GET['bathrooms'] !== '' ? (int)$_GET['bathrooms'] : null;
-$sort        = trim($_GET['sort'] ?? 'recent');
+// 1. Récupération sécurisée des filtres GET
+$q           = safe_str($_GET['q'] ?? null);
+$transaction = safe_str($_GET['transaction'] ?? null);
+$type        = safe_str($_GET['type'] ?? null);
+$wilaya      = safe_str($_GET['wilaya'] ?? null);
+$city        = safe_str($_GET['city'] ?? null);
+$minPrice    = isset($_GET['minPrice']) && is_string($_GET['minPrice']) && $_GET['minPrice'] !== '' ? (float)$_GET['minPrice'] : null;
+$maxPrice    = isset($_GET['maxPrice']) && is_string($_GET['maxPrice']) && $_GET['maxPrice'] !== '' ? (float)$_GET['maxPrice'] : null;
+$minSurface  = isset($_GET['minSurface']) && is_string($_GET['minSurface']) && $_GET['minSurface'] !== '' ? (float)$_GET['minSurface'] : null;
+$maxSurface  = isset($_GET['maxSurface']) && is_string($_GET['maxSurface']) && $_GET['maxSurface'] !== '' ? (float)$_GET['maxSurface'] : null;
+$bedrooms    = isset($_GET['bedrooms']) && is_string($_GET['bedrooms']) && $_GET['bedrooms'] !== '' ? (int)$_GET['bedrooms'] : null;
+$bathrooms   = isset($_GET['bathrooms']) && is_string($_GET['bathrooms']) && $_GET['bathrooms'] !== '' ? (int)$_GET['bathrooms'] : null;
+$sort        = safe_str($_GET['sort'] ?? null, 'recent');
 $hasSecondaryFilters = ($bedrooms !== null || $bathrooms !== null);
 
 // 2. Requête filtrée MySQLi pour le rendu initial PHP

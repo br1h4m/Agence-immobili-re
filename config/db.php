@@ -92,7 +92,14 @@ try {
 }
 
 function e($str): string {
-    return htmlspecialchars((string)($str ?? ''), ENT_QUOTES, 'UTF-8');
+    if ($str === null || is_array($str) || is_object($str)) {
+        return '';
+    }
+    return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+}
+
+function safe_str($val, string $default = ''): string {
+    return is_string($val) ? trim($val) : $default;
 }
 
 /**
@@ -116,9 +123,11 @@ function csrf_field(): string {
  * Vérifie si le jeton CSRF transmis en POST ou via en-tête X-CSRF-Token est valide.
  */
 function csrf_is_valid(): bool {
-    $expected = (string)($_SESSION['csrf_token'] ?? '');
-    $provided = (string)($_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    if ($expected === '' || $provided === '') {
+    $expected = $_SESSION['csrf_token'] ?? '';
+    $rawPost = $_POST['_csrf'] ?? null;
+    $rawHeader = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+    $provided = is_string($rawPost) ? $rawPost : (is_string($rawHeader) ? $rawHeader : '');
+    if (!is_string($expected) || $expected === '' || $provided === '') {
         return false;
     }
     return hash_equals($expected, $provided);

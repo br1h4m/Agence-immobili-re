@@ -470,7 +470,12 @@ function normalize_import_header(string $h): string {
  * Lit un fichier importé (.xlsx, .xls ou .csv) en vérifiant les signatures binaires réelles.
  */
 function spreadsheet_parse_upload(array $fileInfo): array {
-    if (!isset($fileInfo['error']) || $fileInfo['error'] !== UPLOAD_ERR_OK) {
+    if (!isset($fileInfo['error'], $fileInfo['tmp_name'], $fileInfo['name'])
+        || !is_int($fileInfo['error'])
+        || !is_string($fileInfo['tmp_name'])
+        || !is_string($fileInfo['name'])
+        || $fileInfo['error'] !== UPLOAD_ERR_OK
+    ) {
         throw new RuntimeException('Erreur lors de la réception du fichier importé.');
     }
     if ((int)($fileInfo['size'] ?? 0) > 10 * 1024 * 1024) {
