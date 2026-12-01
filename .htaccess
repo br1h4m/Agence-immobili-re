@@ -6,8 +6,9 @@ RewriteBase /
 # 0. Sécurité : bloquer l'accès direct aux dossiers/fichiers sensibles et exécutables dans uploads/
 RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule (^|/)\. - [F,L]
-RewriteRule ^(?:config|admin/includes|client/includes)(/|$) - [F,L,NC]
-RewriteRule \.(?:zip|tar|gz|rar|7z|sql|bak|log|ini|sh|phar)$ - [F,L,NC]
+RewriteRule ^(?:config|admin/includes|client/includes|dist)(/|$) - [F,L,NC]
+RewriteRule ^deploy-infinityfree - [F,L,NC]
+RewriteRule \.(?:zip|tar|gz|rar|7z|sql|bak|log|ini|sh|phar|ps1|bat|json)$ - [F,L,NC]
 RewriteRule ^uploads/?$ - [F,L,NC]
 RewriteRule ^uploads/(?:documents|signatures)(/|$) - [F,L,NC]
 RewriteRule ^uploads/.*\.(?:php\d*|phtml|phar|cgi|pl|py|sh|svg|html?)(?:\.|$) - [F,L,NC]

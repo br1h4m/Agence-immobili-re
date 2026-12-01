@@ -3,8 +3,10 @@
 *.log
 *.cache
 
-# Configuration locale (ne jamais versionner les credentials)
+# Configuration locale & déploiement (ne jamais versionner les credentials)
 /config/local.php
+/.deploy-infinityfree.json
+/dist/
 .env
 
 # Uploads (ne pas versionner les fichiers uploadés par les utilisateurs)
